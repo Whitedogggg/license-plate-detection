@@ -1,29 +1,47 @@
-# Nhận diện biển số xe (YOLO26)
-
-> 📘 **Người mới dùng: đọc [HUONG_DAN.md](HUONG_DAN.md)**, hướng dẫn chi tiết từng bước kèm cách kiểm tra và xử lý lỗi. README này là bản tóm tắt.
+# Nhận diện biển số xe Việt Nam (YOLO26)
 
 Cầm điện thoại hướng vào xe. Laptop hiện hình từ camera, **khoanh khung quanh biển số**, ghi chữ biển số lên khung và **lưu vào máy** (file Excel + ảnh).
 
+## Dùng ngay, không cần cài Python
+
+1. Vào trang **[Releases](https://github.com/PhamDoanTrungDuong/license-plate-detection/releases/latest)** và tải file `BienSo-...-windows.zip` ở mục **Assets** (~450 MB).
+2. **Giải nén** (chuột phải → *Extract All*). Không chạy thẳng trong file zip.
+3. Mở **`DOC_TRUOC.txt`** trong thư mục vừa giải nén, làm theo các bước, rồi bấm đúp vào **`BienSo.exe`**.
+
+| Cần | Ghi chú |
+|---|---|
+| Windows 10/11 64-bit, trống ~1,5 GB | Không cần Python, không cần mạng |
+| Webcam laptop/USB | Dùng được ngay |
+| *hoặc* điện thoại + cáp USB-C | Cài thêm [DroidCam](https://www.dev47apps.com) trên điện thoại và máy tính |
+
+Bản `.exe` đã mang sẵn model biển số, model đọc chữ và thư viện Visual C++ cần thiết. Lần đầu mở, Windows SmartScreen có thể cảnh báo: bấm **More info → Run anyway**.
+
+---
+
+## Chạy từ mã nguồn
+
+> 📘 Hướng dẫn chi tiết từng bước, kèm cách kiểm tra và xử lý lỗi: **[HUONG_DAN.md](HUONG_DAN.md)**. Phần dưới đây là bản tóm tắt.
+
 Có 2 cách để app biết đâu là biển số:
 
-| | Cách A: Model trên cloud (Roboflow) | Cách B: Model trên máy |
+| | Cách B: Model trên máy (mặc định) | Cách A: Model trên cloud (Roboflow) |
 |---|---|---|
-| Chuẩn bị | Chỉ cần API key | Huấn luyện 1 lần trên Google Colab (~1 giờ) |
-| Cần mạng | Có | Không |
-| Độ mượt | Hình ~10 hình/giây, khung biển số cập nhật 2–3 lần/giây | ~10–20 hình/giây |
-| Chi phí | Tốn credit Roboflow mỗi khung hình | Miễn phí |
+| Chuẩn bị | Không cần gì: `models/plate.pt` có sẵn trong repo | Cần API key Roboflow |
+| Cần mạng | Không | Có |
+| Độ mượt | ~20 hình/giây, nhận diện ~7 lần/giây | ~20 hình/giây, nhận diện 1–3 lần/giây |
+| Chi phí | Miễn phí | Tốn credit Roboflow mỗi lần nhận diện |
 
-👉 **Mới bắt đầu: dùng Cách A** để chạy được ngay, rảnh thì làm Cách B.
+👉 Dùng **Cách B** (mặc định). Cách A chỉ cần khi muốn thử model cloud của Roboflow.
 
 ---
 
 ## Bước 1. Cài đặt
 
-> **Máy này đã cài xong**, bỏ qua bước này. Chỉ làm khi cài sang máy khác.
-
-Cần Windows và Python 3.12. Mở PowerShell trong thư mục dự án:
+Cần Windows và [Python 3.12](https://www.python.org/downloads/), cùng [Git](https://git-scm.com/download/win) để tải code. Mở PowerShell:
 
 ```powershell
+git clone https://github.com/PhamDoanTrungDuong/license-plate-detection.git
+cd license-plate-detection
 py -3.12 -m venv .venv
 .venv\Scripts\pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 # easyocr kéo theo OpenCV bản "headless" làm cửa sổ không hiện được, nên đổi lại bản thường:
@@ -45,7 +63,6 @@ py -3.12 -m venv .venv
 4. Cắm cáp, mở DroidCam trên điện thoại. Trên laptop, mở DroidCam Client, chọn biểu tượng **USB** rồi bấm **Start**. Laptop hiện hình từ điện thoại là được.
 5. Tìm **số thứ tự của camera**:
    ```powershell
-   cd C:\SourceCode\Yolo
    .venv\Scripts\python -c "import cv2; print([i for i in range(5) if cv2.VideoCapture(i, cv2.CAP_MSMF).isOpened()])"
    ```
    Ví dụ in ra `[0, 1]`: `0` là webcam laptop, **`1` là điện thoại**. Ghi nhớ số này.
@@ -64,11 +81,13 @@ Sau đó **đóng PowerShell và mở cửa sổ mới** để key có hiệu l�
 
 > 🔒 Không ghi key vào file nào trong dự án. Lấy key ở Roboflow → Settings → API Keys.
 
-Xong, sang **Bước 4** và chạy với `--detector roboflow`.
+Xong, sang **Bước 4** và chạy với `--detector roboflow`. Cách này chỉ có khi chạy từ mã nguồn, bản `.exe` không có.
 
 ---
 
-## Bước 3B. Huấn luyện model chạy trên máy (Google Colab, làm 1 lần)
+## Bước 3B. *(Không bắt buộc)* Huấn luyện lại model chạy trên máy (Google Colab)
+
+> Repo đã có sẵn `models/plate.pt` (mAP50 = 0.974), nên **bỏ qua được bước này**. Chỉ làm khi muốn huấn luyện lại, ví dụ để thêm ảnh biển xanh hoặc biển đỏ.
 
 1. Vào https://colab.research.google.com → **New notebook**.
 2. Chọn **Runtime → Change runtime type → T4 GPU** → **Save**.

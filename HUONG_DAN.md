@@ -2,20 +2,24 @@
 
 Làm xong hướng dẫn này, ní sẽ cầm điện thoại hướng vào xe và laptop **khoanh khung quanh biển số, ghi chữ biển số lên màn hình và tự lưu vào file Excel**.
 
+> 💡 **Chỉ muốn dùng app, không cần sửa code?** Tải bản `.exe` ở trang [Releases](https://github.com/PhamDoanTrungDuong/license-plate-detection/releases/latest), giải nén rồi đọc `DOC_TRUOC.txt` trong đó. Không cần Python, không cần làm theo file này.
+>
+> File này dành cho người **chạy từ mã nguồn**. Đường dẫn `C:\SourceCode\Yolo` là thư mục dự án trên máy gốc; máy khác thì thay bằng thư mục đã `git clone` về, và cài đặt theo *Bước 1* trong `README.md` trước.
+
 - Thời gian: khoảng **20–30 phút** cho lần đầu.
-- Cần có: laptop này, điện thoại, **cáp USB-C**, có mạng, **API key Roboflow**.
+- Cần có: laptop, điện thoại, **cáp USB-C**. Không cần mạng: model biển số `models\plate.pt` có sẵn trong dự án.
 - Mỗi phần có mục **✅ Kiểm tra**: thấy đúng như mô tả thì mới sang phần tiếp theo.
 
 | Phần | Việc | Làm mấy lần |
 |---|---|---|
 | 1 | Mở PowerShell đúng thư mục | Mỗi lần chạy app |
 | 2 | Kiểm tra app đã cài đủ | 1 lần |
-| 3 | Đặt API key Roboflow | 1 lần |
+| 3 | *(Không bắt buộc)* Đặt API key Roboflow, chỉ khi muốn dùng model cloud | 1 lần |
 | 4 | Thử bằng ảnh mẫu | 1 lần |
 | 5 | Nối điện thoại làm webcam | 1 lần cài, mỗi lần dùng thì cắm cáp + bấm Start |
 | 6 | Chạy app với camera điện thoại | Mỗi lần dùng |
 | 7 | Xem kết quả đã lưu | Khi cần |
-| 8 | *(Không bắt buộc)* Huấn luyện model chạy trên máy, không cần mạng | 1 lần |
+| 8 | *(Không bắt buộc)* Huấn luyện lại model, ví dụ để thêm biển xanh, biển đỏ | Khi cần |
 
 ---
 
@@ -43,7 +47,7 @@ cd C:\SourceCode\Yolo
 
 ## Phần 2. Kiểm tra app đã cài đủ
 
-Thư viện đã được cài sẵn trên máy này. Chạy lệnh sau để chắc chắn mọi thứ vẫn chạy được:
+Trên máy gốc, thư viện đã cài sẵn. Máy khác thì cài theo *Bước 1* trong `README.md` trước. Chạy lệnh sau để chắc chắn mọi thứ chạy được:
 
 ```powershell
 .venv\Scripts\python -m unittest discover -s tests
@@ -58,9 +62,11 @@ OK
 
 ---
 
-## Phần 3. Đặt API key Roboflow (làm 1 lần)
+## Phần 3. *(Không bắt buộc)* Đặt API key Roboflow
 
-App gửi hình lên Roboflow để tìm biển số, nên cần key để đăng nhập.
+> **Bỏ qua phần này** nếu dùng model trên máy (mặc định, không cần mạng). Chỉ làm khi muốn thử model cloud của Roboflow bằng `--detector roboflow`.
+
+Ở chế độ cloud, app gửi hình lên Roboflow để tìm biển số, nên cần key để đăng nhập.
 
 **3.1. Lấy key**
 1. Vào https://app.roboflow.com và đăng nhập.
@@ -93,12 +99,13 @@ echo $env:ROBOFLOW_API_KEY
 
 ## Phần 4. Thử bằng ảnh mẫu
 
-Thử bằng ảnh trước để chắc app chạy được, chưa cần đến điện thoại. Thư mục `samples` đã có sẵn 2 ảnh biển số.
+Thử bằng ảnh trước để chắc app chạy được, chưa cần đến điện thoại. Thư mục `samples` đã có sẵn 2 ảnh biển số, và `samples	est_camera` có thêm 14 ảnh đủ loại kèm đáp án `DAP_AN.md`.
 
 **4.1.** Gõ:
 ```powershell
-.venv\Scripts\python app.py --detector roboflow --source samples
+.venv\Scripts\python app.py --source samples
 ```
+*(Dùng model cloud thì thêm `--detector roboflow`, cần làm Phần 3 trước.)*
 
 **4.2.** Chờ khoảng 10–20 giây. Cửa sổ PowerShell hiện:
 ```
@@ -181,8 +188,9 @@ Ghi nhớ số này, Phần 6 cần dùng.
 
 **6.1.** Gõ lệnh sau (thay `1` bằng số tìm được ở 5.5 nếu khác):
 ```powershell
-.venv\Scripts\python app.py --detector roboflow --source 1
+.venv\Scripts\python app.py --source 1
 ```
+Hoặc chỉ gõ `.venv\Scripts\python app.py`: app tự dò camera rồi hỏi chọn số (nhấn Enter là chọn camera cuối, thường là DroidCam).
 
 **6.2.** Chờ khoảng 10–20 giây. Cửa sổ app hiện ra gồm:
 - **Thanh trên cùng:** chấm xanh (app đang chạy), model đang dùng, `FPS` (số hình mỗi giây), số biển **Đã lưu**.
@@ -214,7 +222,7 @@ App chỉ chốt khi đọc ra **cùng một kết quả 3 lần**, để tránh
 | `q` hoặc `Esc` | Thoát app |
 | `s` | Chụp lưu khung hình đang thấy |
 
-> ⏱ Hình camera chạy khoảng **10 hình/giây** (số `FPS` ở góc). Khung biển số thì cập nhật chậm hơn, khoảng **2–3 lần mỗi giây**, vì mỗi lần phải gửi hình lên Roboflow, nên khung có thể trễ một chút so với hình khi di chuyển điện thoại. Mỗi lần gửi là 1 lần gọi API và **tốn credit Roboflow**, nên không dùng thì nhấn `q` để tắt. Muốn khung bám nhanh hơn và không tốn credit thì làm Phần 8.
+> ⏱ Với model trên máy (mặc định), hình chạy khoảng **20 hình/giây** (số `FPS` ở góc) và app nhận diện khoảng 7 lần mỗi giây. Dùng model cloud (`--detector roboflow`) thì khung biển số cập nhật chậm hơn, khoảng 1–3 lần mỗi giây tuỳ mạng, và **tốn credit Roboflow**.
 
 ---
 
@@ -234,9 +242,11 @@ Mọi kết quả nằm trong thư mục `C:\SourceCode\Yolo\output`:
 
 ---
 
-## Phần 8. *(Không bắt buộc)* Huấn luyện model chạy trên máy
+## Phần 8. *(Không bắt buộc)* Huấn luyện lại model chạy trên máy
 
-Làm phần này để app **mượt hơn (~10–20 hình/giây), không cần mạng và không tốn credit**. Mất khoảng 1 giờ, chủ yếu là chờ máy chạy.
+> Dự án **đã có sẵn** `models\plate.pt` (mAP50 = 0.974), nên phần này không bắt buộc. Chỉ làm khi muốn model giỏi hơn, ví dụ huấn luyện thêm ảnh biển xanh hoặc biển đỏ (dữ liệu hiện chỉ có 0,2% biển màu).
+
+Mất khoảng 1 giờ, chủ yếu là chờ máy chạy.
 
 Việc huấn luyện chạy trên **Google Colab**, máy chủ có card đồ họa miễn phí của Google, vì laptop này không có card đồ họa rời nên tự chạy sẽ mất cả chục giờ.
 
@@ -293,8 +303,8 @@ Trình duyệt sẽ tải về file `best.pt`.
 
 **✅ Kiểm tra:** có file `C:\SourceCode\Yolo\models\plate.pt`.
 
-### 8.5. Chạy bằng model trên máy
-Lệnh giống Phần 4 và Phần 6, chỉ **bỏ phần `--detector roboflow`**:
+### 8.5. Chạy bằng model vừa huấn luyện
+File mới đã thay `models\plate.pt`, nên chạy lệnh như Phần 4 và Phần 6:
 ```powershell
 .venv\Scripts\python app.py --source samples
 .venv\Scripts\python app.py --source 1
@@ -309,10 +319,10 @@ Lệnh giống Phần 4 và Phần 6, chỉ **bỏ phần `--detector roboflow`*
 | `Không mở được camera 1...` | DroidCam Client đã bấm **Start** chưa? Đóng các app khác đang dùng camera (Zoom, Teams, app Camera). Thử số khác: `--source 0` hoặc `--source 2`. Làm lại 5.5 |
 | Lệnh tìm camera (5.5) chỉ ra `[0]`, có cảnh báo `raised unknown C++ exception` | Lệnh cũ dùng `CAP_DSHOW` không mở được DroidCam bản mới. Dùng đúng lệnh ở 5.5 (có `CAP_MSMF`) |
 | Cửa sổ camera **toàn màu xanh lá** hoặc **đen** | DroidCam chưa truyền hình: mở app DroidCam trên điện thoại (màn hình sáng, không khóa máy), trên DroidCam Client chọn **USB** → **Start**, thấy hình trong DroidCam Client rồi mới chạy app |
-| `Chưa đặt biến môi trường ROBOFLOW_API_KEY` | Làm lại Phần 3, nhớ **mở PowerShell mới** sau lệnh `setx` |
+| `Chưa đặt biến môi trường ROBOFLOW_API_KEY` | Chỉ gặp khi chạy `--detector roboflow`. Làm lại Phần 3, nhớ **mở PowerShell mới** sau `setx`; hoặc bỏ `--detector roboflow` để dùng model trên máy |
 | Lỗi có chữ `401`, `403` hoặc `Unauthorized` | Key sai hoặc đã bị đổi. Lấy key mới (3.1) rồi làm lại 3.2–3.3 |
-| Lỗi có chữ `ConnectionError` hoặc `timed out` | Mất mạng. Kiểm tra Wi‑Fi, hoặc dùng Phần 8 để chạy không cần mạng |
-| `Chưa có model biển số models/plate.pt` | Quên gõ `--detector roboflow`, hoặc chưa làm Phần 8 |
+| Lỗi có chữ `ConnectionError` hoặc `timed out` | Mất mạng khi dùng cloud. Kiểm tra Wi‑Fi, hoặc bỏ `--detector roboflow` để chạy không cần mạng |
+| `Chưa có model biển số ...plate.pt` | Thiếu file `models\plate.pt`: tải lại dự án từ GitHub, hoặc làm Phần 8 |
 | `The function is not implemented. Rebuild the library with Windows...` | Thư viện hiển thị bị cài nhầm bản. Chạy 2 lệnh: `.venv\Scripts\pip uninstall -y opencv-python-headless opencv-python` rồi `.venv\Scripts\pip install --no-deps opencv-python==4.12.0.88` |
 | `is not recognized` / `không được nhận dạng` | Đang đứng sai thư mục, làm lại Phần 1 |
 | `⚠ Không ghi được ... plates.csv (đang mở bằng Excel?)` | Đóng Excel. App vẫn chạy, biển đọc được sau đó sẽ lưu bình thường; biển vừa báo thì đưa camera ra rồi hướng lại để đọc lại |
@@ -331,7 +341,7 @@ Vẫn không được thì **chụp màn hình cả cửa sổ PowerShell** gử
 2. Mở thư mục `C:\SourceCode\Yolo` → gõ `powershell` vào thanh địa chỉ → `Enter`.
 3. Gõ:
    ```powershell
-   .venv\Scripts\python app.py --detector roboflow --source 1
+   .venv\Scripts\python app.py --source 1
    ```
-   (đã làm Phần 8 thì bỏ `--detector roboflow`).
+   (hoặc chỉ `.venv\Scripts\python app.py` để app hỏi chọn camera).
 4. Hướng vào biển số, giữ yên 2–3 giây. Nhấn `q` để thoát. Kết quả xem bằng lệnh `start output\plates.csv`.

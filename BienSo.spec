@@ -23,7 +23,9 @@ tv_binaries = [(p, "torchvision") for p in glob.glob(os.path.join(os.path.dirnam
 
 a = Analysis(
     ["app.py"],
-    binaries=tv_binaries,
+    # torch_cpu.dll cần VCRUNTIME140_THREADS.dll (Visual C++ Runtime bản mới); PyInstaller không chép DLL trong
+    # System32, máy chưa cài VC++ Redist mới sẽ báo thiếu DLL. Microsoft cho phép phân phối kèm file runtime này.
+    binaries=tv_binaries + [(os.path.join(os.environ["SystemRoot"], "System32", "vcruntime140_threads.dll"), ".")],
     datas=datas,
     hiddenimports=collect_submodules("ultralytics") + ["lap"],
     # chế độ cloud cần API key riêng nên bản chia sẻ bỏ ra cho nhẹ (code chỉ import khi chạy --detector roboflow)
