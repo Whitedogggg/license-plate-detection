@@ -1,3 +1,4 @@
+import subprocess
 import tempfile
 import time
 import unittest
@@ -5,7 +6,8 @@ from unittest import mock
 
 import numpy as np
 
-from app import CloudDetector, open_source, pick_camera, run_stream
+from app import (CloudDetector, camera_kind, list_cameras, open_source, pick_camera, resolve_camera,
+                 resolve_source, run_stream)
 from storage import PlateStore
 from ui import Screen
 
@@ -23,7 +25,7 @@ class TestApp(unittest.TestCase):
 
 
 class FakeCapture:
-    OPEN = {0, 1}  # máy có webcam laptop (0) và DroidCam (1)
+    OPEN = {0, 1, 2}  # theo thứ tự Windows liệt kê (đo 2026-11-26 thứ tự đổi giữa các lần cắm)
 
     def __init__(self, i, api=None):
         self.i = i
@@ -35,21 +37,79 @@ class FakeCapture:
         pass
 
 
+# (tên, gắn sẵn trên máy?) — Windows báo EnclosureLocation (Front/Back) cho camera gắn sẵn (đo 2026-11-26)
+THREE = [("DroidCam Video", False), ("Integrated Camera", True), ("USB2.0 HD UVC WebCam", False)]
+
+
+class TestCameraNames(unittest.TestCase):
+    def test_camera_kind(self):
+        self.assertEqual(camera_kind("DroidCam Video", False), "điện thoại")
+        self.assertEqual(camera_kind("Integrated Camera", True), "camera laptop")
+        self.assertEqual(camera_kind("USB2.0 HD UVC WebCam", False), "camera rời (USB)")
+        # laptop có camera gắn sẵn tên giống webcam rời (vd. HP TrueVision, Lenovo EasyCamera): dựa vào vị trí lắp
+        self.assertEqual(camera_kind("USB2.0 HD UVC WebCam", True), "camera laptop")
+        self.assertEqual(camera_kind("Lenovo EasyCamera", True), "camera laptop")
+
+    def test_list_cameras_empty_when_powershell_fails(self):
+        for err in (OSError("không có powershell"), subprocess.TimeoutExpired("powershell", 10)):
+            with mock.patch("app.subprocess.run", side_effect=err):
+                self.assertEqual(list_cameras(), [])
+        with mock.patch("app.subprocess.run", return_value=mock.Mock(returncode=1, stdout="")):
+            self.assertEqual(list_cameras(), [])
+
+    def test_list_cameras_reads_name_and_panel(self):
+        out = "DroidCam Video|\r\nIntegrated Camera|Front\r\n"
+        with mock.patch("app.subprocess.run", return_value=mock.Mock(returncode=0, stdout=out)):
+            self.assertEqual(list_cameras(), [("DroidCam Video", False), ("Integrated Camera", True)])
+
+    def test_resolve_camera_by_number_or_name(self):
+        self.assertEqual(resolve_camera("usb", THREE), "2")
+        self.assertEqual(resolve_camera("DROID", THREE), "0")
+        self.assertEqual(resolve_camera("integrated", THREE), "1")
+        self.assertEqual(resolve_camera("2", THREE), "2")
+        self.assertIsNone(resolve_camera("abc", THREE))
+
+
+class TestResolveSource(unittest.TestCase):
+    def test_number_name_unknown_and_file(self):
+        self.assertEqual(resolve_source("1", THREE), ("1", "Integrated Camera"))
+        self.assertEqual(resolve_source("usb", THREE), ("2", "USB2.0 HD UVC WebCam"))
+        self.assertEqual(resolve_source("1", []), ("1", ""))  # không lấy được tên: vẫn chạy bằng số
+        with self.assertRaises(SystemExit) as ctx:
+            resolve_source("webcamkhongco", THREE)
+        self.assertIn("DroidCam Video", str(ctx.exception.code))  # báo kèm danh sách camera đang có
+        self.assertEqual(resolve_source("xe.mp4", THREE), ("xe.mp4", ""))  # đường dẫn file: giữ nguyên
+
+    def test_none_asks_user(self):
+        with mock.patch("app.pick_camera", return_value="2") as pick:
+            self.assertEqual(resolve_source(None, THREE), ("2", "USB2.0 HD UVC WebCam"))
+        pick.assert_called_once_with(THREE)
+
+
 class TestPickCamera(unittest.TestCase):
-    def test_enter_picks_last_camera(self):  # Enter: lấy camera cuối, thường là DroidCam
-        with mock.patch("app.cv2.VideoCapture", FakeCapture), mock.patch("builtins.input", return_value=""):
-            self.assertEqual(pick_camera(), "1")
+    def pick(self, cams, answer, opened=None):
+        with mock.patch("app.cv2.VideoCapture", FakeCapture),                 mock.patch.object(FakeCapture, "OPEN", opened if opened is not None else set(range(len(cams) or 2))),                 mock.patch("builtins.input", return_value=answer):
+            return pick_camera(cams)
+
+    def test_enter_prefers_usb_webcam(self):
+        self.assertEqual(self.pick(THREE, ""), "2")
+
+    def test_enter_prefers_phone_over_laptop(self):
+        self.assertEqual(self.pick([("Integrated Camera", True), ("DroidCam Video", False)], ""), "1")
+
+    def test_builtin_camera_with_usb_like_name_is_not_preferred(self):  # lỗi reviewer chỉ ra: HP/Lenovo
+        self.assertEqual(self.pick([("USB2.0 HD UVC WebCam", True), ("DroidCam Video", False)], ""), "1")
 
     def test_choose_by_number_and_ignore_invalid(self):
-        with mock.patch("app.cv2.VideoCapture", FakeCapture), mock.patch("builtins.input", return_value="0"):
-            self.assertEqual(pick_camera(), "0")
-        with mock.patch("app.cv2.VideoCapture", FakeCapture), mock.patch("builtins.input", return_value="7"):
-            self.assertEqual(pick_camera(), "1")
+        self.assertEqual(self.pick(THREE, "1"), "1")
+        self.assertEqual(self.pick(THREE, "7"), "2")  # số không có: lấy mặc định
+
+    def test_works_without_names(self):  # không lấy được tên (PowerShell bị chặn): vẫn chọn bằng số
+        self.assertEqual(self.pick([], "0"), "0")
 
     def test_no_camera_exits_with_message(self):
-        with mock.patch("app.cv2.VideoCapture", FakeCapture), mock.patch.object(FakeCapture, "OPEN", set()):
-            with self.assertRaises(SystemExit) as ctx:
-                pick_camera()
+        with self.assertRaises(SystemExit) as ctx:
+            self.pick(THREE, "", opened=set())
         self.assertIn("Không tìm thấy camera", str(ctx.exception.code))
 
 

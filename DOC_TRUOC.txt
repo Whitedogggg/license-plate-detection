@@ -10,9 +10,11 @@ CẦN CÓ GÌ?
   - Máy tính Windows 10 hoặc Windows 11, bản 64-bit.
     (Kiểm tra: Cài đặt > Hệ thống > Giới thiệu > "Loại hệ thống" ghi 64-bit.)
   - Ổ đĩa còn trống khoảng 1,5 GB.
-  - MỘT trong hai loại camera:
-      a) Webcam của laptop / webcam cắm USB: dùng được ngay, không cần cài gì.
-      b) Camera điện thoại qua cáp USB-C: cần cài app DroidCam (xem BƯỚC 3).
+  - Ít nhất MỘT camera, dùng loại nào cũng được, mỗi lần mở app tự chọn:
+      a) Camera của laptop: dùng được ngay.
+      b) Webcam rời cắm cổng USB: cắm vào là dùng được, không cần cài driver
+         (xem mục "WEBCAM RỜI" bên dưới).
+      c) Camera điện thoại qua cáp USB-C: cần cài app DroidCam (xem BƯỚC 3).
 
 Chỉ cần cài thêm DroidCam nếu dùng camera điện thoại. Ngoài ra không cài gì khác.
 
@@ -76,9 +78,14 @@ BƯỚC 4 — CHẠY VỚI CAMERA
 
   Sau đó:
     4. Bấm đúp vào BienSo.exe. Một cửa sổ đen hiện ra.
-    5. App liệt kê các camera tìm thấy, ví dụ "Tìm thấy camera: 0, 1".
-         0 thường là webcam laptop, 1 thường là điện thoại (DroidCam).
-       Gõ số camera muốn dùng rồi Enter. Chỉ nhấn Enter = chọn số cuối cùng.
+    5. App liệt kê các camera kèm TÊN và LOẠI, ví dụ:
+           Tìm thấy camera:
+              0: DroidCam Video  (điện thoại)
+              1: Integrated Camera  (camera laptop)
+              2: USB2.0 HD UVC WebCam  (camera rời (USB))
+       Gõ số camera muốn dùng rồi Enter. Chỉ nhấn Enter = tự chọn theo thứ tự
+       ưu tiên: camera rời > điện thoại > camera laptop.
+       Số thứ tự có thể đổi giữa các lần cắm, nên luôn nhìn TÊN, đừng nhớ số.
        Máy chỉ có 1 camera thì app tự chọn, không hỏi.
     6. Đợi 20–60 giây, cửa sổ app hiện ra:
          - Thanh trên cùng: model đang dùng, FPS (số hình/giây), số biển "Đã lưu".
@@ -91,6 +98,22 @@ BƯỚC 4 — CHẠY VỚI CAMERA
     8. Phím q hoặc Esc: thoát.   Phím s: chụp lưu ảnh đang thấy.
        App tắt hẳn ngay khi thoát (không chạy ngầm, không tốn RAM). Chỉ khi có LỖI,
        cửa sổ đen mới giữ lại để bạn đọc, ghi "Nhấn Enter để đóng" > đọc lỗi rồi nhấn Enter.
+
+
+WEBCAM RỜI (cắm USB)
+--------------------
+  1. Cắm webcam vào cổng USB, đợi vài giây cho Windows nhận (không cần cài driver).
+  2. Bấm đúp BienSo.exe, chọn dòng có chữ "(camera rời (USB))".
+     Hoặc chạy thẳng không cần chọn:  BienSo.exe --source usb
+     ("usb" là một phần tên webcam; nếu tên webcam không có chữ "usb", dùng một
+      chữ khác trong tên mà app hiện ra, ví dụ --source webcam).
+  3. Gắn webcam cố định (kẹp lên màn hình hoặc giá), hướng thẳng vào chỗ xe dừng,
+     biển số càng thẳng góc càng tốt. Webcam tự lấy nét, không cần chỉnh.
+  4. Khoảng cách dùng tốt (ước tính cho webcam 720p, góc nhìn ~60°):
+       Ô tô biển dài        ~3 – 4,5 m
+       Ô tô biển vuông      ~2 – 3 m
+       Xe máy               ~1 – 1,6 m
+     Xa hơn thì biển nhỏ trong hình, đọc chữ dễ sai.
 
 
 KẾT QUẢ LƯU Ở ĐÂU?
@@ -139,7 +162,10 @@ GẶP LỖI?
 
 DÙNG NÂNG CAO (gõ trong cửa sổ cmd ở thư mục app)
 --------------------------------------------------
-  BienSo.exe --source 1                chạy luôn với camera số 1, không hỏi
+  BienSo.exe --source usb              chạy luôn với webcam rời (theo một phần tên camera)
+  BienSo.exe --source droid            chạy luôn với điện thoại (DroidCam)
+  BienSo.exe --source integrated       chạy luôn với camera laptop
+  BienSo.exe --source 1                chạy luôn với camera số 1 (số có thể đổi giữa các lần cắm)
   BienSo.exe --source D:\anh\xe.jpg    nhận diện 1 ảnh
   BienSo.exe --source D:\anh           nhận diện cả thư mục ảnh
   BienSo.exe --source D:\video.mp4     nhận diện file video

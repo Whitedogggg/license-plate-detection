@@ -166,31 +166,42 @@ Bước này cho phép laptop nhận hình qua cáp.
 
 **✅ Kiểm tra:** cửa sổ DroidCam Client hiện hình từ camera điện thoại.
 
-### 5.5. Tìm số thứ tự của camera điện thoại
-Laptop có thể có nhiều camera (webcam của laptop và điện thoại), nên cần biết điện thoại là số mấy. Trong PowerShell gõ:
+### 5.5. Chọn camera
+Máy có thể có nhiều camera: camera laptop, điện thoại (DroidCam), webcam rời cắm USB. **Số thứ tự của chúng đổi giữa các lần cắm** (đo ngày 26/11/2026: có lúc `0` là camera laptop, có lúc `0` lại là DroidCam), nên app hiện **tên** từng camera để chọn. Gõ:
 ```powershell
-.venv\Scripts\python -c "import cv2; print([i for i in range(5) if cv2.VideoCapture(i, cv2.CAP_MSMF).isOpened()])"
+.venv\Scripts\python app.py
 ```
 
-**✅ Kiểm tra:** hiện ra một danh sách, ví dụ:
+**✅ Kiểm tra:** app hiện danh sách, ví dụ:
 ```
-[0, 1]
+Tìm thấy camera:
+   0: DroidCam Video  (điện thoại)
+   1: Integrated Camera  (camera laptop)
+   2: USB2.0 HD UVC WebCam  (camera rời (USB))
+Gõ số camera rồi Enter (chỉ Enter = 2):
 ```
-- `0` thường là **webcam của laptop**, `1` thường là **điện thoại**.
-- Chỉ thấy `[0]`: DroidCam chưa chạy, kiểm tra lại 5.4.
-- Không chắc số nào là điện thoại: ở Phần 6 cứ thử `1` trước, sai thì thử `0` hoặc `2`.
+- Gõ số camera muốn dùng rồi Enter. Chỉ nhấn Enter: app tự ưu tiên **camera rời → điện thoại → camera laptop**.
+- Không thấy dòng `DroidCam Video`: DroidCam chưa chạy, kiểm tra lại 5.4.
 
-Ghi nhớ số này, Phần 6 cần dùng.
+### 5.6. Dùng webcam rời (cắm USB)
+1. Cắm webcam vào cổng USB, đợi vài giây cho Windows nhận. Không cần cài driver.
+2. Chạy app như 5.5, chọn dòng có **(camera rời (USB))**.
+3. Gắn webcam cố định, hướng thẳng vào chỗ xe dừng. Webcam tự lấy nét.
+4. Khoảng cách dùng tốt, ước tính cho webcam 720p có góc nhìn khoảng 60°: ô tô biển dài **~3–4,5 m**, biển vuông **~2–3 m**, xe máy **~1–1,6 m**.
+
+App xin hình dạng MJPG 1280x720, để webcam USB 2.0 chạy được 30 hình/giây. Nếu số `FPS` ở góc trên vẫn thấp (dưới 15), báo người hỗ trợ.
 
 ---
 
 ## Phần 6. Chạy app với camera điện thoại
 
-**6.1.** Gõ lệnh sau (thay `1` bằng số tìm được ở 5.5 nếu khác):
+**6.1.** Gõ `.venv\Scripts\python app.py` rồi chọn camera như 5.5. Muốn chạy thẳng một camera, không hỏi, thì dùng **một phần tên** của nó (không phụ thuộc số thứ tự):
 ```powershell
-.venv\Scripts\python app.py --source 1
+.venv\Scripts\python app.py --source droid        # điện thoại (DroidCam)
+.venv\Scripts\python app.py --source integrated   # camera laptop
+.venv\Scripts\python app.py --source usb          # webcam rời
 ```
-Hoặc chỉ gõ `.venv\Scripts\python app.py`: app tự dò camera rồi hỏi chọn số (nhấn Enter là chọn camera cuối, thường là DroidCam).
+Dòng dưới cùng của cửa sổ app ghi tên camera đang dùng.
 
 **6.2.** Chờ khoảng 10–20 giây. Cửa sổ app hiện ra gồm:
 - **Thanh trên cùng:** chấm xanh (app đang chạy), model đang dùng, `FPS` (số hình mỗi giây), số biển **Đã lưu**.
@@ -310,6 +321,43 @@ File mới đã thay `models\plate.pt`, nên chạy lệnh như Phần 4 và Ph�
 .venv\Scripts\python app.py --source 1
 ```
 
+### 8.6. *(Không bắt buộc)* Huấn luyện lại model đọc chữ (`chars.pt`)
+
+Dự án **đã có sẵn** `models\chars.pt`: model YOLO26 nhận diện **từng ký tự** trên biển (đo ngày 26/11/2026: đọc đúng 12/13 ảnh mẫu, mỗi biển ~15–21 ms). Chỉ làm phần này khi muốn model học thêm, ví dụ **chữ R** (biển rơ-moóc) mà bộ ảnh hiện tại không có.
+
+Làm trên Colab giống 8.1–8.3 (nhớ chọn **T4 GPU** và đã có secret `ROBOFLOW_API_KEY`). Mất khoảng **10–15 phút**. Mỗi khung dưới đây là **một ô**:
+
+**Ô 1:**
+```python
+!pip install -q ultralytics roboflow
+```
+
+**Ô 2. Tải bộ ảnh ký tự** (~9.000 ảnh cận biển số VN):
+```python
+from google.colab import userdata
+from roboflow import Roboflow
+rf = Roboflow(api_key=userdata.get("ROBOFLOW_API_KEY"))
+ds = rf.workspace("fat-y39us").project("character-license-plate").version(1).download("yolov8")
+```
+
+**Ô 3. Huấn luyện:**
+```python
+from ultralytics import YOLO
+model = YOLO("yolo26n.pt")
+model.train(data=f"{ds.location}/data.yaml", epochs=60, imgsz=320, batch=64, patience=15)
+print("mAP50 =", model.val().box.map50)
+```
+
+**Ô 4. Tải model về:**
+```python
+from google.colab import files
+files.download("runs/detect/train/weights/best.pt")
+```
+
+Đổi tên file `best.pt` thành **`chars.pt`**, chép vào `C:\SourceCode\Yolo\models\`. Chạy app như bình thường là đã dùng model mới. Build lại `.exe` thì model này được đóng gói kèm. Nên giữ lại bản cũ để so sánh: đo lại bằng 14 ảnh trong `samples\test_camera` (đáp án ở `DAP_AN.md`).
+
+> Bộ ảnh này **không có chữ R** (biển rơ-moóc). Biển có chữ R sẽ không đọc đúng khi dùng model ký tự.
+
 ---
 
 ## Phần 9. Gặp lỗi
@@ -323,7 +371,7 @@ File mới đã thay `models\plate.pt`, nên chạy lệnh như Phần 4 và Ph�
 | Lỗi có chữ `401`, `403` hoặc `Unauthorized` | Key sai hoặc đã bị đổi. Lấy key mới (3.1) rồi làm lại 3.2–3.3 |
 | Lỗi có chữ `ConnectionError` hoặc `timed out` | Mất mạng khi dùng cloud. Kiểm tra Wi‑Fi, hoặc bỏ `--detector roboflow` để chạy không cần mạng |
 | `Chưa có model biển số ...plate.pt` | Thiếu file `models\plate.pt`: tải lại dự án từ GitHub, hoặc làm Phần 8 |
-| `The function is not implemented. Rebuild the library with Windows...` | Thư viện hiển thị bị cài nhầm bản. Chạy 2 lệnh: `.venv\Scripts\pip uninstall -y opencv-python-headless opencv-python` rồi `.venv\Scripts\pip install --no-deps opencv-python==4.12.0.88` |
+| `The function is not implemented. Rebuild the library with Windows...` | Thư viện hiển thị bị cài nhầm bản (thường do cài thêm gói `roboflow`). Chạy 2 lệnh: `.venv\Scripts\pip uninstall -y opencv-python-headless opencv-python` rồi `.venv\Scripts\pip install --no-deps opencv-python==4.12.0.88` |
 | `is not recognized` / `không được nhận dạng` | Đang đứng sai thư mục, làm lại Phần 1 |
 | `⚠ Không ghi được ... plates.csv (đang mở bằng Excel?)` | Đóng Excel. App vẫn chạy, biển đọc được sau đó sẽ lưu bình thường; biển vừa báo thì đưa camera ra rồi hướng lại để đọc lại |
 | Khung vàng mãi, không ra chữ | Lại gần hơn, giữ thẳng, đủ sáng, tránh lóa đèn. Biển bẩn hoặc mờ sẽ khó đọc |

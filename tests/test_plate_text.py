@@ -1,6 +1,6 @@
 import unittest
 
-from plate_text import Voter, cut_after_dot, format_plate, is_valid, normalize
+from plate_text import Voter, format_plate, is_valid, normalize
 
 
 class TestPlateText(unittest.TestCase):
@@ -13,13 +13,19 @@ class TestPlateText(unittest.TestCase):
         # lỗi EasyOCR đo thật trên ảnh biển 29A-000.03 và 15A-000.01 (2026-11-25)
         self.assertEqual(normalize("294-000.03"), "29A00003")
         self.assertEqual(normalize("T5AUUUU1"), "15A00001")
+        # seri 2 chữ: EasyOCR đọc đúng B/G nhưng bản cũ đổi thành 8/6 (ảnh chụp camera thật 2026-11-26)
+        self.assertEqual(normalize("50-AB 029.29"), "50AB02929")
+        self.assertEqual(normalize("50-AG 024.68"), "50AG02468")
+        # ký tự 4 đọc nhầm số thành chữ: 2 chữ + 4 số không có thật nên vẫn đổi về số
+        self.assertEqual(normalize("29-XG 2566"), "29X62566")
         self.assertEqual(normalize(""), "")
         self.assertEqual(normalize("|||"), "")
 
     def test_is_valid(self):
         for p in ("51F12345", "30A9999", "59X112345", "29LD12345"):
             self.assertTrue(is_valid(p), p)
-        for p in ("ABC", "", "5112345", "51F123"):
+        self.assertTrue(is_valid("50AB02929"))
+        for p in ("ABC", "", "5112345", "51F123", "51FL2345"):  # 51FL2345: seri 2 chữ phải có 5 số
             self.assertFalse(is_valid(p), p)
 
     def test_format_plate(self):
@@ -27,13 +33,6 @@ class TestPlateText(unittest.TestCase):
         self.assertEqual(format_plate("30A9999"), "30A-9999")
         self.assertEqual(format_plate("59X112345"), "59X1-123.45")
         self.assertEqual(format_plate("29LD12345"), "29LD-123.45")
-
-    def test_cut_after_dot(self):
-        # đo thật 2026-11-26: biển 51G-656.55 qua camera, dòng dưới EasyOCR đọc "656.551" (thừa viền thành 1)
-        self.assertEqual(cut_after_dot("656.551"), "656.55")
-        self.assertEqual(cut_after_dot("30E-602.021"), "30E-602.02")
-        self.assertEqual(cut_after_dot("2566"), "2566")      # biển 4 số, không có dấu chấm: giữ nguyên
-        self.assertEqual(cut_after_dot("51G"), "51G")
 
     def test_is_valid_two_rows_checks_bottom_row(self):
         self.assertTrue(is_valid("51G65655", top_len=3))
@@ -59,6 +58,7 @@ class TestPlateText(unittest.TestCase):
         self.assertEqual(v.confirmed(1), "51F12345")
         v.forget(1)
         self.assertIsNone(v.confirmed(1))
+
 
 
 if __name__ == "__main__":

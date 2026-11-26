@@ -15,16 +15,14 @@ def normalize(raw: str) -> str:
         return s
     head = s[:2].translate(TO_DIGIT) + s[2].translate(TO_LETTER)
     rest = s[3:]
-    # shortcut: ký tự thứ 4 chỉ giữ là chữ khi không phải chữ dễ nhầm với số (đúng cho seri LD, KT...); gặp seri như "NG" thì cần sửa lại.
-    if rest and rest[0].isalpha() and rest[0] not in "OIQLZSBGU":
-        head, rest = head + rest[0], rest[1:]
-    return head + rest.translate(TO_DIGIT)
-
-
-def cut_after_dot(raw: str) -> str:
-    """Biển 5 số luôn là ddd.dd: bỏ ký tự thừa EasyOCR đọc sau đó (viền biển hay bị đọc thành 1)."""
-    m = re.search(r"\d{3}\.\d{2}", raw)
-    return raw[:m.end()] if m else raw
+    as_digits = head + rest.translate(TO_DIGIT)
+    # ký tự 4 là chữ: giữ đúng chữ EasyOCR đọc (seri 2 chữ 50AB, 29LD...) nếu ra biển hợp lệ, tức có đủ 5 số;
+    # không hợp lệ (vd. 51FL2345, 29XG2566) thì đó là số bị đọc nhầm thành chữ. O/I/Q không có trong seri VN.
+    if rest and rest[0].isalpha() and rest[0] not in "OIQ":
+        as_series = head + rest[0] + rest[1:].translate(TO_DIGIT)
+        if is_valid(as_series):
+            return as_series
+    return as_digits
 
 
 def is_valid(plate: str, top_len: int | None = None) -> bool:
@@ -57,7 +55,11 @@ def format_plate(plate: str, top_len: int | None = None) -> str:
 
 
 class Voter:
-    """Mỗi track bỏ phiếu qua nhiều khung hình; chốt khi một chuỗi đủ số phiếu."""
+    """Mỗi track bỏ phiếu qua nhiều khung hình; chốt khi một chuỗi đủ số phiếu.
+
+    Đã thử bỏ phiếu theo từng ký tự (2026-11-26): không chốt đúng hơn, vì EasyOCR thường sai lặp lại
+    đúng một chỗ (Y->7, 0->1) chứ không rải rác, nên giữ cách đơn giản này.
+    """
 
     def __init__(self, votes_to_confirm: int = VOTES_TO_CONFIRM):
         self.need = votes_to_confirm

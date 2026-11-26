@@ -4,21 +4,15 @@ import os
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
-easyocr_models = os.path.expanduser("~/.EasyOCR/model")  # 2 file model EasyOCR đã tải sẵn trên máy dev
-datas = [
-    ("models/plate.pt", "models"),
-    (os.path.join(easyocr_models, "craft_mlt_25k.pth"), "easyocr_models"),
-    (os.path.join(easyocr_models, "english_g2.pth"), "easyocr_models"),
-]
+datas = [("models/plate.pt", "models"), ("models/chars.pt", "models")]  # tìm biển + đọc ký tự
 datas += collect_data_files("ultralytics")  # file cấu hình .yaml, trong đó có bytetrack.yaml dùng cho model.track
-datas += collect_data_files("easyocr")
 
 import glob
 
 import torchvision
 
 # torchvision mới đặt tên phần mở rộng C là _C_stable.pyd / image_stable.pyd; hook của PyInstaller chưa biết tên này
-# nên bỏ sót, khiến .exe lỗi "operator torchvision::nms does not exist" lúc import easyocr (gặp 2026-11-26).
+# nên bỏ sót, khiến .exe lỗi "operator torchvision::nms does not exist" (gặp 2026-11-26; ultralytics vẫn cần torchvision).
 tv_binaries = [(p, "torchvision") for p in glob.glob(os.path.join(os.path.dirname(torchvision.__file__), "*.pyd"))]
 
 a = Analysis(

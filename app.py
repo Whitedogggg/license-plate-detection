@@ -1,11 +1,13 @@
-"""Nhận diện biển số từ camera (điện thoại qua DroidCam USB), video hoặc thư mục ảnh.
+"""Nhận diện biển số từ camera (laptop, điện thoại qua DroidCam, webcam USB rời), video hoặc thư mục ảnh.
 
-Chạy:  python app.py --source 1         (camera số 1)
+Chạy:  python app.py                    (hiện danh sách camera để chọn)
+       python app.py --source usb       (chọn camera theo một phần tên: usb, droid, integrated...)
        python app.py --source samples/  (thư mục ảnh, phím bất kỳ để sang ảnh kế)
 Phím:  q / Esc thoát, s lưu tay ảnh toàn khung.
 """
 import argparse
 import os
+import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -13,7 +15,7 @@ import cv2
 import numpy as np
 
 import config
-from ocr import PlateReader, clamp_box
+from ocr import CharReader, clamp_box
 from plate_text import Voter, format_plate, is_valid
 from storage import PlateStore, imread, imwrite
 from ui import Screen, setup_window
@@ -27,6 +29,8 @@ def open_source(src: str) -> cv2.VideoCapture:
         cap = cv2.VideoCapture(int(src), cv2.CAP_MSMF)  # driver DroidCam mới không mở được bằng CAP_DSHOW
         if not cap.isOpened():
             raise SystemExit(f"Không mở được camera {src}. Kiểm tra DroidCam đã bấm Start chưa, hoặc thử --source 1")
+        # webcam USB 2.0 ở 720p không nén chỉ ~10 hình/giây; MJPG cho 30. Đo 2026-11-26: camera laptop + DroidCam không ảnh hưởng
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, config.CAMERA_SIZE[0])
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, config.CAMERA_SIZE[1])
         return cap
@@ -85,7 +89,7 @@ class CloudDetector:
         return list(zip(dets.xyxy.tolist(), dets.tracker_id.tolist(), dets.confidence.tolist()))
 
 
-def read_plate(frame, xyxy, reader: PlateReader):
+def read_plate(frame, xyxy, reader: CharReader):
     """Cắt vùng biển (nới OCR_PAD cho đủ ký tự sát mép) và đọc chữ. Trả (crop, chữ, top_len, hợp_lệ)."""
     h, w = frame.shape[:2]
     cb = clamp_box(xyxy, w, h, pad=config.OCR_PAD)
@@ -102,7 +106,7 @@ def save_plate(store: PlateStore, screen: Screen, plate: str, top_len, crop, fra
     return True
 
 
-def run_images(folder: str, model, reader: PlateReader, store: PlateStore, screen: Screen) -> None:
+def run_images(folder: str, model, reader: CharReader, store: PlateStore, screen: Screen) -> None:
     files = (
         [os.path.basename(folder)] if os.path.isfile(folder)
         else sorted(f for f in os.listdir(folder) if f.lower().endswith(IMAGE_EXTS))
@@ -136,8 +140,8 @@ def run_images(folder: str, model, reader: PlateReader, store: PlateStore, scree
             break
 
 
-def run_stream(cap: cv2.VideoCapture, model, reader: PlateReader, store: PlateStore, screen: Screen,
-               read_every: int = 2, sync: bool = False) -> None:
+def run_stream(cap: cv2.VideoCapture, model, reader: CharReader, store: PlateStore, screen: Screen,
+               read_every: int = 2, sync: bool = False, camera: str = "") -> None:
     voter = Voter()
     last_seen: dict[int, float] = {}
     top_lens: dict[int, int | None] = {}  # độ dài dòng trên của lần đọc gần nhất mỗi track, để hiển thị biển 2 dòng
@@ -200,7 +204,7 @@ def run_stream(cap: cv2.VideoCapture, model, reader: PlateReader, store: PlateSt
             fps = 0.9 * fps + 0.1 / max(now - t_prev, 1e-6)
             t_prev = now
             canvas = screen.render(frame, drawn, fps, state="error" if now < error_until else "live",
-                                   info=f"Lưu tại: {config.OUTPUT_DIR}")
+                                   info=(f"Camera: {camera}   ·   " if camera else "") + f"Lưu tại: {config.OUTPUT_DIR}")
             if not window_ready:
                 setup_window(WINDOW, canvas.shape[1], canvas.shape[0])
                 window_ready = True
@@ -217,8 +221,61 @@ def run_stream(cap: cv2.VideoCapture, model, reader: PlateReader, store: PlateSt
         pool.shutdown(wait=True)  # chờ khung đang xử lý xong để không bỏ dở việc ghi CSV
 
 
-def pick_camera() -> str:
-    """Mở .exe không kèm --source: dò camera rồi hỏi chọn; Enter lấy camera cuối (thường là DroidCam)."""
+# Camera theo đúng thứ tự chỉ số OpenCV MSMF (đo 2026-11-26: thứ tự này đổi giữa các lần cắm, lúc 0 là camera
+# laptop, lúc 0 là DroidCam — nên phải hiện tên chứ không đoán theo số). Mỗi dòng: "tên|vị trí lắp" (Front/Back
+# với camera gắn sẵn trên máy, trống với webcam cắm ngoài và camera ảo như DroidCam).
+_LIST_CAMERAS_PS = (
+    "Add-Type -AssemblyName System.Runtime.WindowsRuntime;"
+    "$null = [Windows.Devices.Enumeration.DeviceInformation, Windows.Devices.Enumeration, ContentType=WindowsRuntime];"
+    "$m = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and "
+    "$_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0];"
+    "$op = [Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync("
+    "[Windows.Devices.Enumeration.DeviceClass]::VideoCapture);"
+    "$t = $m.MakeGenericMethod([Windows.Devices.Enumeration.DeviceInformationCollection]).Invoke($null, @($op));"
+    "$t.Wait(); [Console]::OutputEncoding = [Text.Encoding]::UTF8;"
+    "$t.Result | ForEach-Object { $_.Name + '|' + $(if ($_.EnclosureLocation) { $_.EnclosureLocation.Panel } else { '' }) }"
+)
+# đường dẫn đầy đủ: không chạy nhầm một powershell.exe nào đó đặt cạnh BienSo.exe
+_POWERSHELL = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+
+
+def list_cameras() -> list[tuple[str, bool]]:
+    """[(tên, gắn sẵn trên máy?)] cùng thứ tự chỉ số MSMF; [] nếu không lấy được (máy chặn PowerShell...)."""
+    try:
+        r = subprocess.run([_POWERSHELL, "-NoProfile", "-Command", _LIST_CAMERAS_PS], capture_output=True, text=True,
+                           encoding="utf-8-sig", timeout=10, stdin=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if r.returncode != 0:
+        return []
+    cams = []
+    for line in r.stdout.splitlines():
+        name, _, panel = line.strip().partition("|")
+        if name:
+            cams.append((name, bool(panel)))
+    return cams
+
+
+def camera_kind(name: str, built_in: bool) -> str:
+    if "droidcam" in name.lower():
+        return "điện thoại"
+    # vị trí lắp do Windows báo là chắc nhất: laptop HP/Lenovo hay đặt tên camera gắn sẵn giống webcam rời
+    if built_in or any(k in name.lower() for k in ("integrated", "built-in")):
+        return "camera laptop"
+    return "camera rời (USB)"
+
+
+def resolve_camera(text: str, cams: list[tuple[str, bool]]) -> str | None:
+    """Số -> giữ nguyên; chữ -> chỉ số camera đầu tiên có tên chứa chữ đó (không phân biệt hoa thường)."""
+    if text.isdigit():
+        return text
+    return next((str(i) for i, (n, _) in enumerate(cams) if text.lower() in n.lower()), None)
+
+
+def pick_camera(cams: list[tuple[str, bool]]) -> str:
+    """Mở app không kèm --source: dò camera, hiện tên + loại rồi hỏi chọn.
+    Enter: ưu tiên camera rời -> điện thoại -> laptop (cắm thêm camera thường là muốn dùng nó)."""
     found = []
     for i in range(5):
         cap = cv2.VideoCapture(i, cv2.CAP_MSMF)
@@ -226,25 +283,50 @@ def pick_camera() -> str:
             found.append(str(i))
         cap.release()
     if not found:
-        raise SystemExit("Không tìm thấy camera nào. Cắm điện thoại, bấm Start trong DroidCam Client rồi mở lại app.")
+        raise SystemExit("Không tìm thấy camera nào. Cắm webcam, hoặc bấm Start trong DroidCam Client, rồi mở lại app.")
     if len(found) == 1:
         return found[0]
-    print(f"Tìm thấy camera: {', '.join(found)}   (thường 0 = webcam laptop, 1 = điện thoại qua DroidCam)")
-    choice = input(f"Chọn số camera rồi Enter [{found[-1]}]: ").strip()
-    return choice if choice in found else found[-1]
+    kind = {i: camera_kind(*cams[int(i)]) for i in found if int(i) < len(cams)}
+    rank = ["camera rời (USB)", "điện thoại", "camera laptop"]
+    default = min(found, key=lambda i: rank.index(kind[i]) if i in kind else len(rank))
+    print("Tìm thấy camera:")
+    for i in found:
+        print(f"   {i}: {cams[int(i)][0] + '  (' + kind[i] + ')' if i in kind else 'camera số ' + i}")
+    choice = input(f"Gõ số camera rồi Enter (chỉ Enter = {default}): ").strip()
+    return choice if choice in found else default
+
+
+def resolve_source(source: str | None, cams: list[tuple[str, bool]]) -> tuple[str, str]:
+    """--source -> (giá trị cho open_source/run_images, tên camera để hiện; "" nếu không phải camera).
+
+    Chữ chỉ được hiểu là tên camera khi không có ".", "/", "\" — gõ sai tên file video vẫn báo "không mở được video".
+    """
+    if source is None:
+        source = pick_camera(cams)
+    elif not source.isdigit():
+        if any(c in source for c in "./\\"):
+            return source, ""
+        idx = resolve_camera(source, cams)
+        if idx is None:
+            have = ", ".join(n for n, _ in cams) or "(không lấy được tên)"
+            raise SystemExit(f"Không thấy camera có tên chứa '{source}'. Camera đang có: {have}")
+        source = idx
+    return source, (cams[int(source)][0] if int(source) < len(cams) else "")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Nhận diện biển số xe bằng YOLO26")
-    ap.add_argument("--source", default=None, help="số camera (0, 1...), file video, file ảnh hoặc thư mục ảnh; bỏ trống: hỏi chọn camera")
+    ap.add_argument("--source", default=None,
+                    help="số camera (0, 1...), một phần tên camera (usb, droid, integrated), file video, file ảnh "
+                         "hoặc thư mục ảnh; bỏ trống: hiện danh sách camera để chọn")
     ap.add_argument("--detector", choices=["local", "roboflow"], default="local",
                     help="local: models/plate.pt trên máy; roboflow: model trên cloud (cần ROBOFLOW_API_KEY)")
     ap.add_argument("--conf", type=float, default=config.CONF)
     ap.add_argument("--model", default=None, help="đường dẫn .pt (local) hoặc model id (roboflow)")
     args = ap.parse_args()
     config.CONF = args.conf
-    if args.source is None:
-        args.source = pick_camera()
+    is_path = args.source is not None and os.path.exists(args.source)
+    args.source, camera = resolve_source(args.source, [] if is_path else list_cameras())
 
     if args.detector == "roboflow":
         model = CloudDetector(args.model or config.ROBOFLOW_MODEL)
@@ -252,8 +334,9 @@ def main() -> None:
         model = LocalDetector(args.model or config.PLATE_MODEL)
     store = PlateStore(config.OUTPUT_DIR, config.DEDUPE_SECONDS)
     screen = Screen("Model: cloud (Roboflow)" if args.detector == "roboflow" else "Model: trên máy (YOLO26)")
-    print("Đang nạp OCR...")
-    reader = PlateReader()
+    if not os.path.isfile(config.CHAR_MODEL):
+        raise SystemExit(f"Chưa có model đọc chữ {config.CHAR_MODEL}. Xem HUONG_DAN.md mục 8.6, hoặc tải lại dự án.")
+    reader = CharReader(config.CHAR_MODEL)
     try:
         if os.path.isdir(args.source) or args.source.lower().endswith(IMAGE_EXTS):
             run_images(args.source, model, reader, store, screen)
@@ -262,7 +345,7 @@ def main() -> None:
             try:
                 # cloud: mỗi khung đã chờ mạng nên đọc chữ mọi khung luôn
                 run_stream(cap, model, reader, store, screen, read_every=1 if args.detector == "roboflow" else 2,
-                           sync=not args.source.isdigit())  # video file: xử lý mọi khung
+                           sync=not args.source.isdigit(), camera=camera)  # video file: xử lý mọi khung
             finally:
                 cap.release()
     finally:

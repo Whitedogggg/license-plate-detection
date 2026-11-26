@@ -1,6 +1,5 @@
 ultralytics>=8.4
 lap>=0.5.12  # ultralytics cần cho model.track
 opencv-python
-easyocr
 inference-sdk>=1.5  # --detector roboflow
 supervision<0.31  # sv.ByteTrack bị xóa từ 0.31

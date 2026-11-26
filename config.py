@@ -8,15 +8,14 @@ APP_DIR = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path
 BUNDLE_DIR = getattr(sys, "_MEIPASS", APP_DIR)
 
 PLATE_MODEL = os.path.join(BUNDLE_DIR, "models", "plate.pt")
+CHAR_MODEL = os.path.join(BUNDLE_DIR, "models", "chars.pt")  # đọc từng ký tự trên biển
 OUTPUT_DIR = os.path.join(APP_DIR, "output")
-EASYOCR_DIR = os.path.join(BUNDLE_DIR, "easyocr_models") if FROZEN else None  # None: EasyOCR dùng ~/.EasyOCR
 CONF = 0.4
 IMGSZ = 640
-TWO_ROW_RATIO = 2.0  # rộng/cao nhỏ hơn mức này coi là biển 2 dòng (xe máy)
 VOTES_TO_CONFIRM = 3
 DEDUPE_SECONDS = 30
 TRACK_TIMEOUT_SECONDS = 2
-PLATE_REGEX = r"^\d{2}[A-Z]{1,2}\d?\d{4,5}$"
+PLATE_REGEX = r"^\d{2}(?:[A-Z]{2}\d{5}|[A-Z]\d?\d{4,5})$"  # seri 2 chữ (LD, AB...) luôn đi kèm 5 số
 ROBOFLOW_MODEL = "vietnam-license-plate-hjswj/2"
 CAMERA_SIZE = (1280, 720)  # DroidCam xuất 720p; mặc định OpenCV chỉ xin 640x480
 CLOUD_MAX_WIDTH = 640  # ảnh gửi lên Roboflow thu nhỏ còn rộng tối đa chừng này; tăng lên nếu biển ở xa bị bỏ sót

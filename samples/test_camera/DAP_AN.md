@@ -21,7 +21,9 @@ Cột **"Đo trên ảnh gốc"** là kết quả mình chạy thử `models/pla
 | 13_duong | Ô tô, **biển chụp nghiêng** | `30E-412.31` | ⛔ đọc sai (biển nghiêng): bị loại, không lưu |
 | 14_duong | Ô tô, **chụp tối** | `30G-199.09` | ✅ `30G-199.09` |
 
-**Tổng:** khoanh được biển ở 13/13 ảnh có biển dân sự. Đọc đúng chữ **9/13**, 3 ảnh bị loại (không lưu), 1 ảnh lưu sai (08: `61R-123.09`).
+**Từ bản v1.0.3** (đọc chữ bằng `models/chars.pt` thay EasyOCR): đọc đúng **12/13**, không ảnh nào lưu sai; chỉ còn 08 (chữ R) bị loại vì model chưa học chữ R.
+
+**Bản v1.0.2 (EasyOCR), bảng trên:** khoanh được biển ở 13/13 ảnh có biển dân sự. Đọc đúng chữ **9/13**, 3 ảnh bị loại (không lưu), 1 ảnh lưu sai (08: `61R-123.09`).
 
 ✅ = đúng · ❌ = sai mà vẫn lưu · ⛔ = đọc sai nhưng app tự loại, không lưu
 
