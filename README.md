@@ -4,7 +4,7 @@ Cầm điện thoại hướng vào xe. Laptop hiện hình từ camera, **khoan
 
 ## Dùng ngay, không cần cài Python
 
-1. Vào trang **[Releases](https://github.com/PhamDoanTrungDuong/license-plate-detection/releases/latest)** và tải file `BienSo-...-windows.zip` ở mục **Assets** (~450 MB).
+1. Vào trang **[Releases](https://github.com/PhamDoanTrungDuong/license-plate-detection/releases/latest)** và tải file `BienSo-...-windows.zip` ở mục **Assets** (~320 MB).
 2. **Giải nén** (chuột phải → *Extract All*). Không chạy thẳng trong file zip.
 3. Mở **`DOC_TRUOC.txt`** trong thư mục vừa giải nén, làm theo các bước, rồi bấm đúp vào **`BienSo.exe`**.
 
