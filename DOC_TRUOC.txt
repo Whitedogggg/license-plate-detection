@@ -1,0 +1,54 @@
+APP NHẬN DIỆN BIỂN SỐ XE — ĐỌC TRƯỚC KHI DÙNG
+==============================================
+
+Cần có:
+  - Windows 10 hoặc 11, bản 64-bit.
+  - Webcam, hoặc điện thoại làm webcam qua cáp USB-C (dùng app DroidCam).
+  - KHÔNG cần Internet, KHÔNG cần cài Python.
+
+
+CÁCH 1 — THỬ NHANH BẰNG ẢNH MẪU (chưa cần camera)
+--------------------------------------------------
+1. Mở thư mục này, bấm vào thanh địa chỉ ở trên cùng, gõ  cmd  rồi Enter.
+2. Gõ lệnh sau rồi Enter:
+       BienSo.exe --source samples\test_camera
+3. Lần đầu mở mất khoảng 20–40 giây. Mỗi ảnh hiện ra có khung quanh biển số.
+   Bấm phím bất kỳ để sang ảnh tiếp, phím q để thoát.
+   Đáp án từng ảnh: samples\test_camera\DAP_AN.md
+
+
+CÁCH 2 — DÙNG CAMERA ĐIỆN THOẠI
+-------------------------------
+1. Cài app "DroidCam" trên điện thoại (CH Play / App Store)
+   và "DroidCam Client" trên máy tính: https://www.dev47apps.com
+2. Android: bật "Gỡ lỗi USB" (Cài đặt > Thông tin điện thoại > bấm 7 lần vào
+   "Số hiệu bản tạo" > quay lại > Tùy chọn nhà phát triển > Gỡ lỗi USB).
+3. Cắm cáp, mở app DroidCam trên điện thoại. Trên máy tính mở DroidCam Client,
+   chọn USB, bấm Start, đợi thấy hình.
+4. Bấm đúp (double-click) vào BienSo.exe.
+   App hỏi chọn camera: thường 0 = webcam laptop, 1 = điện thoại. Gõ số rồi Enter
+   (chỉ nhấn Enter = chọn số cuối cùng).
+5. Hướng camera vào biển số, cách 1–3 m (hoặc 20–40 cm nếu chiếu vào màn hình),
+   giữ yên 2–3 giây.
+     Khung VÀNG "Đang đọc..."  = đang đọc chữ
+     Khung XANH có biển số     = đã đọc xong và ĐÃ LƯU
+   Phím q hoặc Esc: thoát.   Phím s: chụp lưu ảnh đang thấy.
+
+
+KẾT QUẢ LƯU Ở ĐÂU
+-----------------
+Thư mục "output" ngay cạnh BienSo.exe:
+  output\plates.csv   danh sách biển số (ngày, giờ, biển số...), mở bằng Excel
+  output\crops\       ảnh cắt biển số
+  output\frames\      ảnh toàn cảnh
+Đóng Excel trước khi chạy app (Excel đang mở file thì app không ghi thêm được).
+
+
+GẶP LỖI
+-------
+- Hình camera toàn màu XANH LÁ: trên DroidCam Client chọn File > Exit, mở lại, bấm Start.
+- "Không tìm thấy camera nào": DroidCam Client chưa bấm Start, hoặc cáp chưa cắm.
+- Windows báo "Windows protected your PC": bấm "More info" > "Run anyway"
+  (app tự đóng gói, không có chữ ký số của Microsoft).
+- Biển số đọc sai 1–2 ký tự: đưa camera gần hơn, giữ thẳng, đủ sáng.
+  App chưa hỗ trợ biển đỏ quân đội; biển xanh nhận diện chưa ổn định.

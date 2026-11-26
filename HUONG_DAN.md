@@ -1,0 +1,337 @@
+# Hướng dẫn chạy app nhận diện biển số, từng bước
+
+Làm xong hướng dẫn này, ní sẽ cầm điện thoại hướng vào xe và laptop **khoanh khung quanh biển số, ghi chữ biển số lên màn hình và tự lưu vào file Excel**.
+
+- Thời gian: khoảng **20–30 phút** cho lần đầu.
+- Cần có: laptop này, điện thoại, **cáp USB-C**, có mạng, **API key Roboflow**.
+- Mỗi phần có mục **✅ Kiểm tra**: thấy đúng như mô tả thì mới sang phần tiếp theo.
+
+| Phần | Việc | Làm mấy lần |
+|---|---|---|
+| 1 | Mở PowerShell đúng thư mục | Mỗi lần chạy app |
+| 2 | Kiểm tra app đã cài đủ | 1 lần |
+| 3 | Đặt API key Roboflow | 1 lần |
+| 4 | Thử bằng ảnh mẫu | 1 lần |
+| 5 | Nối điện thoại làm webcam | 1 lần cài, mỗi lần dùng thì cắm cáp + bấm Start |
+| 6 | Chạy app với camera điện thoại | Mỗi lần dùng |
+| 7 | Xem kết quả đã lưu | Khi cần |
+| 8 | *(Không bắt buộc)* Huấn luyện model chạy trên máy, không cần mạng | 1 lần |
+
+---
+
+## Phần 1. Mở PowerShell đúng thư mục
+
+PowerShell là cửa sổ để gõ lệnh. Mọi lệnh trong hướng dẫn này đều gõ ở đây.
+
+1. Mở **File Explorer** (phím `Windows` + `E`).
+2. Đi tới thư mục `C:\SourceCode\Yolo`.
+3. Bấm chuột vào **thanh địa chỉ** ở trên cùng (chỗ đang hiện `C:\SourceCode\Yolo`), xóa hết chữ, gõ `powershell` rồi nhấn `Enter`.
+4. Một cửa sổ nền xanh hoặc đen hiện ra.
+
+**✅ Kiểm tra:** dòng cuối của cửa sổ có dạng:
+```
+PS C:\SourceCode\Yolo>
+```
+Nếu thấy thư mục khác, gõ lệnh sau rồi nhấn `Enter`:
+```powershell
+cd C:\SourceCode\Yolo
+```
+
+> 💡 **Cách gõ lệnh:** copy cả dòng lệnh trong khung xám, bấm chuột phải vào cửa sổ PowerShell để dán, rồi nhấn `Enter`. Chờ lệnh chạy xong (dòng `PS C:\SourceCode\Yolo>` hiện lại) rồi mới gõ lệnh tiếp.
+
+---
+
+## Phần 2. Kiểm tra app đã cài đủ
+
+Thư viện đã được cài sẵn trên máy này. Chạy lệnh sau để chắc chắn mọi thứ vẫn chạy được:
+
+```powershell
+.venv\Scripts\python -m unittest discover -s tests
+```
+
+**✅ Kiểm tra:** sau vài giây, dòng cuối hiện:
+```
+OK
+```
+
+❌ Nếu hiện `FAILED` hoặc `không được nhận dạng` (*is not recognized*): kiểm tra lại Phần 1 xem đã đứng đúng thư mục `C:\SourceCode\Yolo` chưa. Vẫn lỗi thì chụp màn hình gửi người hỗ trợ.
+
+---
+
+## Phần 3. Đặt API key Roboflow (làm 1 lần)
+
+App gửi hình lên Roboflow để tìm biển số, nên cần key để đăng nhập.
+
+**3.1. Lấy key**
+1. Vào https://app.roboflow.com và đăng nhập.
+2. Bấm vào tên workspace ở góc trái → **Settings** → **API Keys**.
+3. Copy dòng **Private API Key**.
+
+> 🔒 Key giống như mật khẩu: không gửi cho người khác, không dán vào file code. Nếu đã lỡ gửi đi đâu đó, bấm **Revoke / Regenerate** để đổi key mới.
+
+**3.2. Lưu key vào máy.** Trong PowerShell gõ lệnh dưới, thay `DÁN_KEY_VÀO_ĐÂY` bằng key vừa copy, **giữ nguyên dấu ngoặc kép**:
+```powershell
+setx ROBOFLOW_API_KEY "DÁN_KEY_VÀO_ĐÂY"
+```
+
+**✅ Kiểm tra:** hiện dòng
+```
+SUCCESS: Specified value was saved.
+```
+(hoặc `THÀNH CÔNG: ...` nếu Windows tiếng Việt).
+
+**3.3. Đóng PowerShell, mở lại** theo Phần 1. Bắt buộc phải làm, vì cửa sổ cũ chưa nhận key mới.
+
+**3.4.** Trong cửa sổ PowerShell mới, gõ:
+```powershell
+echo $env:ROBOFLOW_API_KEY
+```
+
+**✅ Kiểm tra:** hiện ra đúng key của ní. Nếu hiện dòng trống: làm lại 3.2 và 3.3.
+
+---
+
+## Phần 4. Thử bằng ảnh mẫu
+
+Thử bằng ảnh trước để chắc app chạy được, chưa cần đến điện thoại. Thư mục `samples` đã có sẵn 2 ảnh biển số.
+
+**4.1.** Gõ:
+```powershell
+.venv\Scripts\python app.py --detector roboflow --source samples
+```
+
+**4.2.** Chờ khoảng 10–20 giây. Cửa sổ PowerShell hiện:
+```
+Đang nạp OCR...
+bien_so_1.jpg: 29A-000.03
+```
+Một **cửa sổ ảnh** hiện ra: biển số được khoanh **khung xanh lá**, phía trên có chữ `29A-000.03`.
+
+> Cửa sổ ảnh có thể bị nằm **phía sau** PowerShell. Không thấy thì nhìn thanh Taskbar và bấm vào biểu tượng Python.
+
+**4.3.** Bấm chuột vào cửa sổ ảnh rồi nhấn **phím bất kỳ** (ví dụ phím cách) để sang ảnh thứ 2.
+- Ảnh 2 là biển xe máy 2 dòng: app hiện `29X6-2566`.
+
+**4.4.** Nhấn phím bất kỳ lần nữa, cửa sổ đóng lại. PowerShell hiện:
+```
+Kết quả lưu ở C:\SourceCode\Yolo\output\plates.csv
+```
+
+**✅ Kiểm tra:** gõ lệnh sau để mở file kết quả bằng Excel:
+```powershell
+start output\plates.csv
+```
+Excel mở ra, có các dòng `29A00003` và `29X62566`. **Xem xong thì đóng Excel** (xem Phần 7).
+
+❌ Gặp lỗi thì xem **Phần 9. Gặp lỗi**.
+
+---
+
+## Phần 5. Nối điện thoại làm webcam qua cáp USB-C
+
+Dùng app **DroidCam** để laptop coi điện thoại như một webcam.
+
+### 5.1. Cài app trên điện thoại
+- Vào **CH Play** (Android) hoặc **App Store** (iPhone), tìm **DroidCam**, cài app của nhà phát triển **Dev47Apps**.
+- Mở app lên một lần, bấm **Cho phép** khi app xin quyền dùng camera và micro.
+
+### 5.2. Cài DroidCam trên laptop
+1. Vào https://www.dev47apps.com, chọn bản **Windows**.
+2. Tải file cài về, chạy và bấm **Next → Install** cho tới khi xong. Nếu Windows hỏi cài driver thì bấm **Install / Cài đặt**.
+
+### 5.3. Bật "Gỡ lỗi USB" (chỉ Android)
+Bước này cho phép laptop nhận hình qua cáp.
+1. Trên điện thoại vào **Cài đặt** → **Thông tin điện thoại** (có máy ghi là *Giới thiệu điện thoại*).
+2. Tìm dòng **Số hiệu bản tạo** (*Build number*). Có máy (Samsung) phải vào thêm **Thông tin phần mềm** mới thấy.
+3. **Bấm liên tục 7 lần** vào dòng đó, tới khi hiện *"Bạn đã là nhà phát triển"*. Nếu được hỏi thì nhập mã khóa màn hình.
+4. Quay lại **Cài đặt**, tìm **Tùy chọn nhà phát triển** (thường nằm trong *Hệ thống* hoặc ở cuối danh sách).
+5. Bật **Gỡ lỗi USB** (*USB debugging*) → bấm **OK**.
+
+**iPhone:** bỏ qua bước này. Thay vào đó, trên laptop cài **Apple Devices** hoặc **iTunes** từ Microsoft Store.
+
+### 5.4. Kết nối
+1. Cắm cáp USB-C nối điện thoại với laptop.
+2. Android có thể hiện hộp thoại **"Cho phép gỡ lỗi USB?"**: tích **Luôn cho phép từ máy tính này** → bấm **Cho phép**.
+   iPhone: bấm **Tin cậy** (*Trust*) khi được hỏi.
+3. Mở app **DroidCam** trên điện thoại và để nguyên màn hình đó.
+4. Trên laptop, mở **DroidCam Client** (tìm trong menu Start).
+5. Chọn biểu tượng **USB** (hình cổng cáp, không chọn WiFi), rồi bấm **Start**.
+
+**✅ Kiểm tra:** cửa sổ DroidCam Client hiện hình từ camera điện thoại.
+
+### 5.5. Tìm số thứ tự của camera điện thoại
+Laptop có thể có nhiều camera (webcam của laptop và điện thoại), nên cần biết điện thoại là số mấy. Trong PowerShell gõ:
+```powershell
+.venv\Scripts\python -c "import cv2; print([i for i in range(5) if cv2.VideoCapture(i, cv2.CAP_MSMF).isOpened()])"
+```
+
+**✅ Kiểm tra:** hiện ra một danh sách, ví dụ:
+```
+[0, 1]
+```
+- `0` thường là **webcam của laptop**, `1` thường là **điện thoại**.
+- Chỉ thấy `[0]`: DroidCam chưa chạy, kiểm tra lại 5.4.
+- Không chắc số nào là điện thoại: ở Phần 6 cứ thử `1` trước, sai thì thử `0` hoặc `2`.
+
+Ghi nhớ số này, Phần 6 cần dùng.
+
+---
+
+## Phần 6. Chạy app với camera điện thoại
+
+**6.1.** Gõ lệnh sau (thay `1` bằng số tìm được ở 5.5 nếu khác):
+```powershell
+.venv\Scripts\python app.py --detector roboflow --source 1
+```
+
+**6.2.** Chờ khoảng 10–20 giây. Cửa sổ app hiện ra gồm:
+- **Thanh trên cùng:** chấm xanh (app đang chạy), model đang dùng, `FPS` (số hình mỗi giây), số biển **Đã lưu**.
+- **Giữa:** hình từ camera điện thoại, biển số được khoanh khung.
+- **Cột bên phải "Biển số vừa đọc":** 5 biển mới lưu gần nhất, mỗi biển có ảnh cắt, chữ biển số, giờ đọc và độ tin cậy (%).
+- **Dòng dưới cùng:** gợi ý phím tắt.
+
+**6.3.** Hướng điện thoại vào biển số xe:
+- Cách xe khoảng **1–3 mét**, biển số nằm **thẳng**, **đủ sáng**.
+- **Giữ yên 2–3 giây.**
+
+**6.4.** Ý nghĩa của khung trên màn hình:
+
+| Thấy gì | Nghĩa là |
+|---|---|
+| Khung **vàng**, nhãn `Đang đọc...` | App đã thấy biển số, đang đọc chữ |
+| Khung **xanh lá**, nhãn biển số (ví dụ `51F-123.45`) | Đã đọc xong và **đã lưu**; biển cũng hiện ở cột bên phải |
+| Không có khung | Chưa thấy biển số: lại gần hơn, giữ thẳng, đủ sáng |
+
+App chỉ chốt khi đọc ra **cùng một kết quả 3 lần**, để tránh lưu nhầm. Mỗi lần lưu, PowerShell in ra một dòng, ví dụ:
+```
+14:05:31  51F-123.45  (đã lưu)
+```
+
+**6.5. Các phím** (bấm chuột vào cửa sổ camera trước khi nhấn phím):
+
+| Phím | Tác dụng |
+|---|---|
+| `q` hoặc `Esc` | Thoát app |
+| `s` | Chụp lưu khung hình đang thấy |
+
+> ⏱ Hình camera chạy khoảng **10 hình/giây** (số `FPS` ở góc). Khung biển số thì cập nhật chậm hơn, khoảng **2–3 lần mỗi giây**, vì mỗi lần phải gửi hình lên Roboflow, nên khung có thể trễ một chút so với hình khi di chuyển điện thoại. Mỗi lần gửi là 1 lần gọi API và **tốn credit Roboflow**, nên không dùng thì nhấn `q` để tắt. Muốn khung bám nhanh hơn và không tốn credit thì làm Phần 8.
+
+---
+
+## Phần 7. Xem kết quả đã lưu
+
+Mọi kết quả nằm trong thư mục `C:\SourceCode\Yolo\output`:
+
+| Ở đâu | Có gì | Mở bằng lệnh |
+|---|---|---|
+| `output\plates.csv` | Danh sách biển số: ngày (cột `ngay`), giờ (cột `gio`), biển số, độ tin cậy, đường dẫn ảnh | `start output\plates.csv` |
+| `output\crops\` | Ảnh cắt riêng từng biển số | `start output\crops` |
+| `output\frames\` | Ảnh toàn cảnh lúc đọc được | `start output\frames` |
+
+- Cùng một biển số trong **30 giây** chỉ lưu 1 lần, nên giữ camera lâu cũng không bị lưu trùng.
+- ⚠️ **Đóng Excel trước khi chạy app.** Khi Excel đang mở `plates.csv`, app không ghi được: PowerShell hiện `⚠ Không ghi được ... (đang mở bằng Excel?)` và biển đó **không được lưu** (app vẫn chạy tiếp). Đóng Excel là các biển sau lưu bình thường.
+- Muốn xóa hết kết quả cũ thì xóa thư mục `output`. App tự tạo lại ở lần chạy sau.
+
+---
+
+## Phần 8. *(Không bắt buộc)* Huấn luyện model chạy trên máy
+
+Làm phần này để app **mượt hơn (~10–20 hình/giây), không cần mạng và không tốn credit**. Mất khoảng 1 giờ, chủ yếu là chờ máy chạy.
+
+Việc huấn luyện chạy trên **Google Colab**, máy chủ có card đồ họa miễn phí của Google, vì laptop này không có card đồ họa rời nên tự chạy sẽ mất cả chục giờ.
+
+### 8.1. Mở Colab
+1. Vào https://colab.research.google.com và đăng nhập Gmail.
+2. Bấm **New notebook** (*Sổ tay mới*).
+3. Trên menu chọn **Runtime** → **Change runtime type**, chọn **T4 GPU** → bấm **Save**.
+
+### 8.2. Cất API key vào Colab
+1. Ở cột bên trái, bấm biểu tượng **🔑 chìa khóa** (*Secrets*).
+2. Bấm **Add new secret**.
+3. Ô **Name** gõ `ROBOFLOW_API_KEY`, ô **Value** dán key Roboflow.
+4. Gạt nút **Notebook access** sang bật.
+
+### 8.3. Chạy 4 ô lệnh
+Mỗi khung dưới đây là **một ô**:
+- Ô đầu tiên đã có sẵn: dán code vào rồi bấm nút **▶** bên trái ô để chạy.
+- Muốn có ô mới: bấm **+ Code** ở trên.
+- Chờ ô trước chạy xong (dấu ✓ xanh) rồi mới chạy ô sau.
+
+**Ô 1. Cài thư viện** (~1 phút):
+```python
+!pip install -q ultralytics roboflow
+```
+
+**Ô 2. Tải bộ ảnh biển số** (~1–2 phút):
+```python
+from google.colab import userdata
+from roboflow import Roboflow
+rf = Roboflow(api_key=userdata.get("ROBOFLOW_API_KEY"))
+dataset = rf.workspace("vietnam-license").project("vietnam-license-plate-hjswj").version(2).download("yolov8")
+```
+Nếu hiện hộp thoại hỏi quyền đọc secret thì bấm **Grant access**.
+
+**Ô 3. Huấn luyện** (~30–60 phút, **không đóng tab**, không để máy ngủ):
+```python
+from ultralytics import YOLO
+model = YOLO("yolo26n.pt")
+model.train(data=f"{dataset.location}/data.yaml", epochs=60, imgsz=640, batch=32, patience=15)
+print("mAP50 =", model.val().box.map50)
+```
+**✅ Kiểm tra:** dòng cuối có dạng `mAP50 = 0.93...`. Từ **0.90** trở lên là tốt.
+
+**Ô 4. Tải model về laptop:**
+```python
+from google.colab import files
+files.download("runs/detect/train/weights/best.pt")
+```
+Trình duyệt sẽ tải về file `best.pt`.
+
+### 8.4. Đặt model vào dự án
+1. Vào thư mục `C:\SourceCode\Yolo`, tạo thư mục mới tên **`models`** (nếu chưa có).
+2. Chép file `best.pt` vừa tải vào thư mục `models`, rồi **đổi tên thành `plate.pt`**.
+
+**✅ Kiểm tra:** có file `C:\SourceCode\Yolo\models\plate.pt`.
+
+### 8.5. Chạy bằng model trên máy
+Lệnh giống Phần 4 và Phần 6, chỉ **bỏ phần `--detector roboflow`**:
+```powershell
+.venv\Scripts\python app.py --source samples
+.venv\Scripts\python app.py --source 1
+```
+
+---
+
+## Phần 9. Gặp lỗi
+
+| Thông báo / hiện tượng | Cách xử lý |
+|---|---|
+| `Không mở được camera 1...` | DroidCam Client đã bấm **Start** chưa? Đóng các app khác đang dùng camera (Zoom, Teams, app Camera). Thử số khác: `--source 0` hoặc `--source 2`. Làm lại 5.5 |
+| Lệnh tìm camera (5.5) chỉ ra `[0]`, có cảnh báo `raised unknown C++ exception` | Lệnh cũ dùng `CAP_DSHOW` không mở được DroidCam bản mới. Dùng đúng lệnh ở 5.5 (có `CAP_MSMF`) |
+| Cửa sổ camera **toàn màu xanh lá** hoặc **đen** | DroidCam chưa truyền hình: mở app DroidCam trên điện thoại (màn hình sáng, không khóa máy), trên DroidCam Client chọn **USB** → **Start**, thấy hình trong DroidCam Client rồi mới chạy app |
+| `Chưa đặt biến môi trường ROBOFLOW_API_KEY` | Làm lại Phần 3, nhớ **mở PowerShell mới** sau lệnh `setx` |
+| Lỗi có chữ `401`, `403` hoặc `Unauthorized` | Key sai hoặc đã bị đổi. Lấy key mới (3.1) rồi làm lại 3.2–3.3 |
+| Lỗi có chữ `ConnectionError` hoặc `timed out` | Mất mạng. Kiểm tra Wi‑Fi, hoặc dùng Phần 8 để chạy không cần mạng |
+| `Chưa có model biển số models/plate.pt` | Quên gõ `--detector roboflow`, hoặc chưa làm Phần 8 |
+| `The function is not implemented. Rebuild the library with Windows...` | Thư viện hiển thị bị cài nhầm bản. Chạy 2 lệnh: `.venv\Scripts\pip uninstall -y opencv-python-headless opencv-python` rồi `.venv\Scripts\pip install --no-deps opencv-python==4.12.0.88` |
+| `is not recognized` / `không được nhận dạng` | Đang đứng sai thư mục, làm lại Phần 1 |
+| `⚠ Không ghi được ... plates.csv (đang mở bằng Excel?)` | Đóng Excel. App vẫn chạy, biển đọc được sau đó sẽ lưu bình thường; biển vừa báo thì đưa camera ra rồi hướng lại để đọc lại |
+| Khung vàng mãi, không ra chữ | Lại gần hơn, giữ thẳng, đủ sáng, tránh lóa đèn. Biển bẩn hoặc mờ sẽ khó đọc |
+| Ra chữ nhưng sai 1–2 ký tự | Phần đọc chữ chưa thật chuẩn với kiểu chữ biển số VN. Giữ camera lâu hơn và thẳng hơn |
+| Cửa sổ camera không hiện | Có thể đang nằm sau PowerShell, bấm biểu tượng Python trên Taskbar |
+| Đóng PowerShell là app tắt | Bình thường. Mỗi lần dùng làm lại: Phần 1 → cắm cáp, Start DroidCam (5.4) → Phần 6 |
+
+Vẫn không được thì **chụp màn hình cả cửa sổ PowerShell** gửi người hỗ trợ.
+
+---
+
+## Tóm tắt: những lần sau chỉ cần làm
+
+1. Cắm cáp điện thoại → mở app DroidCam trên điện thoại → mở **DroidCam Client** trên laptop → chọn **USB** → **Start**.
+2. Mở thư mục `C:\SourceCode\Yolo` → gõ `powershell` vào thanh địa chỉ → `Enter`.
+3. Gõ:
+   ```powershell
+   .venv\Scripts\python app.py --detector roboflow --source 1
+   ```
+   (đã làm Phần 8 thì bỏ `--detector roboflow`).
+4. Hướng vào biển số, giữ yên 2–3 giây. Nhấn `q` để thoát. Kết quả xem bằng lệnh `start output\plates.csv`.

@@ -1,0 +1,15 @@
+Ảnh tải từ Wikimedia Commons, 2026-11-26:
+01_wiki.jpg: Vietnam license plate.jpg (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Vietnam_license_plate.jpg
+02_wiki.jpg: Vietnam license plate 03.jpg (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Vietnam_license_plate_03.jpg
+03_wiki.jpg: Vietnam license plate 05.jpg (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Vietnam_license_plate_05.jpg
+04_wiki.jpg: Vietnam license plate 06.jpg (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Vietnam_license_plate_06.jpg
+05_wiki.jpg: Vietnam license plate 07.jpg (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Vietnam_license_plate_07.jpg
+06_wiki.jpg: Vietnam Government plate 01.jpg (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Vietnam_Government_plate_01.jpg
+07_wiki.jpg: Military plate Vietnam.jpg (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Military_plate_Vietnam.jpg
+08_wiki.jpg: Trailer plate Vietnam.jpg (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Trailer_plate_Vietnam.jpg
+09_wiki.jpg: Viet Way JSC 30N 9357 (23222527100).jpg (CC BY-SA 2.0) https://commons.wikimedia.org/wiki/File:Viet_Way_JSC_30N_9357_(23222527100).jpg
+10_wiki.jpg: Pyeonghwa Pronto in Vietnam 2012.jpg (CC BY-SA 3.0) https://commons.wikimedia.org/wiki/File:Pyeonghwa_Pronto_in_Vietnam_2012.jpg
+11_duong.jpg: Tgmt_0659_png.rf.525c456c29fe6cffc8f5b3c38d5e670b.jpg (dataset Roboflow vietnam-license-plate-hjswj v2, CC BY 4.0)
+12_duong.jpg: Tgmt_0602_png.rf.00958940829cec00b9025a992250d2d1.jpg (dataset Roboflow vietnam-license-plate-hjswj v2, CC BY 4.0)
+13_duong.jpg: Tgmt_0578_png.rf.0beb5c618c224c87471c03fc86fdd5fb.jpg (dataset Roboflow vietnam-license-plate-hjswj v2, CC BY 4.0)
+14_duong.jpg: Tgmt_0745_png.rf.809afb6ff899f1722566dc917eae3258.jpg (dataset Roboflow vietnam-license-plate-hjswj v2, CC BY 4.0)
