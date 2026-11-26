@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Câu hỏi phản biện</title>
+<style>
+@page { size: A4; margin: 16mm 16mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #111827; }
+h1 { font-size: 19pt; margin: 0 0 2pt; color: #0f172a; }
+.sub { color: #475569; margin-bottom: 10pt; }
+h2 { font-size: 13.5pt; color: #fff; background: #1e293b; padding: 4pt 8pt; border-radius: 4px; margin: 16pt 0 6pt; page-break-after: avoid; }
+.q { margin: 0 0 8pt; padding: 6pt 9pt; border: 1px solid #cbd5e1; border-left: 4px solid #22c55e; border-radius: 4px; page-break-inside: avoid; }
+.q .t { font-weight: 700; color: #0f172a; }
+.q .a { margin-top: 3pt; }
+.q .tip { margin-top: 3pt; font-size: 9.5pt; color: #92400e; background: #fffbeb; padding: 2pt 6pt; border-radius: 3px; }
+.hard { border-left-color: #ef4444; }
+.mono { font-family: Consolas, monospace; font-size: 9.5pt; background: #f1f5f9; padding: 0 3pt; border-radius: 3px; }
+table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: 4pt 0; }
+th, td { border: 1px solid #cbd5e1; padding: 3pt 5pt; text-align: left; }
+th { background: #e2e8f0; }
+.box { background: #f0fdf4; border: 1px solid #86efac; padding: 6pt 10pt; border-radius: 5px; page-break-inside: avoid; }
+</style></head><body>
+
+<h1>BỘ CÂU HỎI CHUẨN BỊ PHẢN BIỆN</h1>
+<div class="sub">Đề tài: Ứng dụng nhận diện biển số xe Việt Nam bằng YOLO26 (v1.0.3) · Gợi ý trả lời dựa trên số đo thật của dự án<br>
+Viền <b style="color:#22c55e">xanh</b> = câu thường gặp · Viền <b style="color:#ef4444">đỏ</b> = câu khó, hội đồng hay "bắt bẻ"</div>
+
+<div class="box"><b>5 con số cần thuộc lòng:</b>
+mAP50 tìm biển <b>0,974</b> (169 ảnh test) · mAP50 đọc ký tự <b>0,980</b> (9.262 ký tự) · đọc đúng <b>12/13</b> ảnh mẫu (EasyOCR 9/13) ·
+1 lần nhận diện <b>~67 ms</b> (~15 lần/giây trên CPU) · đọc đúng 1 khung <b>77–91%</b> khi biển rộng 100–200 px.</div>
+
+<h2>A. Tổng quan và mục tiêu</h2>
+<div class="q"><div class="t">1. Đề tài giải quyết bài toán gì? Ai sẽ dùng?</div>
+<div class="a">Tự động đọc và ghi lại biển số xe từ camera, thay cho việc ghi tay ở bãi giữ xe, cổng cơ quan, khu dân cư. Người dùng chỉ cần một laptop và camera (laptop, điện thoại hoặc webcam USB), không cần máy chủ, không cần Internet.</div></div>
+<div class="q"><div class="t">2. Kết quả cuối cùng của đề tài là gì?</div>
+<div class="a">Một ứng dụng Windows (<span class="mono">BienSo.exe</span>) phát hành trên GitHub: khoanh biển, đọc chữ, lưu CSV + ảnh; 2 mô hình YOLO26 tự huấn luyện; mã nguồn có 54 test tự động; tài liệu hướng dẫn.</div></div>
+<div class="q"><div class="t">3. Điểm mới / đóng góp của đề tài so với làm theo hướng dẫn trên mạng?</div>
+<div class="a">(1) Dùng YOLO26 cho cả 2 bước (tìm biển và đọc ký tự) thay vì OCR chung; (2) xử lý đặc thù biển VN: biển 2 dòng, seri 2 chữ, quy tắc vị trí số/chữ; (3) xoay thẳng biển nghiêng, đảo màu biển xanh; (4) hai luồng để chạy mượt trên CPU; (5) đóng gói chạy offline, chọn được 3 loại camera; (6) mọi cải tiến đều có số đo trước/sau.</div></div>
+
+<h2>B. Công nghệ và lý do lựa chọn</h2>
+<div class="q"><div class="t">4. Tại sao chọn YOLO, không chọn Faster R-CNN, SSD...?</div>
+<div class="a">YOLO là mô hình phát hiện "một giai đoạn": dự đoán khung và lớp trong một lần chạy mạng, nên nhanh, phù hợp thời gian thực trên CPU. Faster R-CNN (hai giai đoạn) chính xác nhưng chậm hơn nhiều. Ultralytics hỗ trợ huấn luyện/đóng gói rất thuận tiện.</div></div>
+<div class="q"><div class="t">5. YOLO26 khác gì các bản trước (YOLOv8, YOLO11)?</div>
+<div class="a">YOLO26 là thế hệ mới nhất của Ultralytics, hướng tới chạy nhanh trên CPU và thiết bị biên; bản nano (YOLO26n) chỉ ~5 MB. Trên máy em: tìm biển ~27 ms/khung trên CPU.</div>
+<div class="tip">Nếu bị hỏi sâu về kiến trúc, nói thẳng: em dùng YOLO26 như một công cụ, tập trung vào dữ liệu, xử lý hậu kỳ và đánh giá; không tự thiết kế lại mạng.</div></div>
+<div class="q"><div class="t">6. Tại sao dùng bản "n" (nano) mà không dùng bản lớn hơn?</div>
+<div class="a">Ứng dụng chạy trên laptop không có GPU. Bản nano đã đạt mAP50 0,974 (tìm biển) và 0,980 (ký tự), tức còn rất ít chỗ để cải thiện, trong khi bản lớn chậm hơn nhiều lần.</div></div>
+<div class="q"><div class="t">7. Tại sao phải huấn luyện mô hình riêng để đọc ký tự, không dùng OCR có sẵn?</div>
+<div class="a">Đã thử EasyOCR và đo: chỉ đúng 9/13 ảnh, mỗi khung ~46–55%, hay nhầm Y↔7, 0↔1, E↔F vì không quen font biển số. Model ký tự YOLO26 huấn luyện trên 9.168 ảnh biển VN: đúng 12/13, mỗi khung 77–91%, nhanh gấp 6 (15–21 ms so với 126 ms). Bỏ EasyOCR còn làm gói nhẹ hơn ~115 MB.</div></div>
+<div class="q"><div class="t">8. ByteTrack dùng để làm gì?</div>
+<div class="a">Gán một mã (track) cho mỗi biển số qua các khung hình liên tiếp. Nhờ đó app gom được nhiều lần đọc của cùng một xe để bỏ phiếu, và không lưu một xe nhiều lần.</div></div>
+<div class="q"><div class="t">9. Tại sao dùng DroidCam để lấy hình từ điện thoại?</div>
+<div class="a">DroidCam biến điện thoại thành webcam ảo; Windows và OpenCV thấy nó như webcam thường, nên app không cần code riêng cho điện thoại. Kết nối qua cáp USB ổn định hơn Wi-Fi.</div></div>
+
+<h2>C. Dữ liệu và huấn luyện</h2>
+<div class="q"><div class="t">10. Dữ liệu lấy ở đâu? Bao nhiêu ảnh? Có được phép dùng không?</div>
+<div class="a">Hai bộ trên Roboflow Universe, giấy phép CC BY 4.0 (được dùng, cần ghi nguồn): tìm biển 3.132 train / 1.233 valid / 169 test; ký tự 8.025 train / 1.143 valid, 30 lớp ký tự.</div></div>
+<div class="q"><div class="t">11. Huấn luyện thế nào? Bao lâu? Trên máy gì?</div>
+<div class="a">Google Colab GPU T4 (miễn phí), từ trọng số YOLO26n có sẵn (transfer learning), 60 epoch, ảnh 640 (biển) / 320 (ký tự), dừng sớm nếu 15 epoch không cải thiện. Mỗi mô hình khoảng 15–60 phút. Thử huấn luyện trên CPU laptop thì ~11 phút/epoch, không khả thi.</div></div>
+<div class="q"><div class="t">12. "Transfer learning" là gì, tại sao dùng?</div>
+<div class="a">Bắt đầu từ mô hình đã học trên tập dữ liệu lớn (nhận biết cạnh, hình dạng...) rồi huấn luyện tiếp trên dữ liệu biển số. Cần ít dữ liệu và thời gian hơn rất nhiều so với học từ đầu.</div></div>
+<div class="q hard"><div class="t">13. Làm sao biết mô hình không bị "học thuộc" (overfitting)?</div>
+<div class="a">Đánh giá trên tập test/valid tách riêng, mô hình không thấy khi học: mAP50 0,974 trên 169 ảnh test chưa từng học. Thêm 14 ảnh từ Wikimedia (nguồn khác hẳn dữ liệu huấn luyện): khoanh đúng 13/13 biển dân sự.</div>
+<div class="tip">Thừa nhận: tập ảnh độc lập để đo đọc chữ còn nhỏ (13 ảnh) — đây là hướng cần mở rộng.</div></div>
+<div class="q"><div class="t">14. Dữ liệu có cân bằng không? Có thiếu loại biển nào?</div>
+<div class="a">Không cân bằng: biển xanh và biển đỏ chỉ ~0,2% mỗi loại trong dữ liệu tìm biển, nên app bắt biển màu kém ổn định. Dữ liệu ký tự không có chữ R nên chưa đọc được biển rơ-moóc. Đây là hạn chế đã đo và nêu rõ.</div></div>
+
+<h2>D. Độ chính xác và đánh giá</h2>
+<div class="q"><div class="t">15. mAP50, Precision, Recall nghĩa là gì?</div>
+<div class="a"><b>Precision</b>: trong các khung mô hình khoanh, bao nhiêu % đúng. <b>Recall</b>: trong các biển thật, bao nhiêu % được tìm thấy. <b>mAP50</b>: độ chính xác trung bình khi coi là đúng nếu khung dự đoán trùng ≥ 50% (IoU ≥ 0,5) với khung thật. Mô hình tìm biển: P 0,990, R 0,971, mAP50 0,974.</div></div>
+<div class="q"><div class="t">16. IoU là gì?</div>
+<div class="a">Intersection over Union: diện tích phần giao chia diện tích phần hợp của khung dự đoán và khung thật. IoU = 1 là trùng khít, 0,5 là trùng một nửa.</div></div>
+<div class="q hard"><div class="t">17. 12/13 ảnh có ít quá không? Kết luận có đáng tin?</div>
+<div class="a">Đúng là ít, nên em dùng thêm 3 cách đo: (1) mAP trên 169 ảnh test và 9.262 ký tự; (2) đo mỗi khung ở nhiều kích thước có làm mờ + nén JPEG (77–91% so với EasyOCR 46–55%); (3) đo 84 ảnh xoay nghiêng. Các cách đo đều cho cùng xu hướng. Hướng tiếp theo: gán đáp án cho vài trăm biển.</div></div>
+<div class="q"><div class="t">18. App có lưu nhầm biển sai không? Làm sao hạn chế?</div>
+<div class="a">Ba lớp bảo vệ: (1) kiểm tra định dạng biển VN, sai thì loại; (2) biển 2 dòng phải đúng cấu trúc từng dòng; (3) bỏ phiếu: đọc ra cùng một chuỗi 3 lần mới lưu. Trên 13 ảnh mẫu: 0 biển sai được lưu. Biển có độ tin cậy &lt; 60% hiện nhãn "Kiểm tra lại".</div></div>
+<div class="q hard"><div class="t">19. Tại sao chọn bỏ phiếu 3 lần? Sao không bỏ phiếu theo từng ký tự?</div>
+<div class="a">3 lần cân bằng giữa tốc độ (chốt sau ~1 giây) và độ chắc. Em đã thử bỏ phiếu theo từng ký tự và đo trên 13 biển × 10–15 khung: không chốt đúng hơn (5–7/13 so với 6–7/13), vì lỗi thường lặp lại đúng một chỗ, nên giữ cách đơn giản.</div></div>
+<div class="q"><div class="t">20. Ứng dụng đọc được biển ở khoảng cách bao xa?</div>
+<div class="a">Phụ thuộc kích thước biển trong hình (tốt nhất 130–200 px chiều rộng). Với điện thoại: ô tô biển dài 2,4–3,7 m, biển vuông 1,5–2,3 m, xe máy 0,9–1,4 m. Dưới ~60 px thì mô hình tìm biển hụt rõ.</div>
+<div class="tip">Nói rõ đây là suy ra từ thí nghiệm thu nhỏ ảnh + giả định góc nhìn camera, ngoài thực tế có thể ngắn hơn.</div></div>
+
+<h2>E. Xử lý ảnh và thuật toán</h2>
+<div class="q"><div class="t">21. Biển xe máy 2 dòng được xử lý thế nào?</div>
+<div class="a">Model trả về toạ độ từng ký tự. App sắp theo chiều dọc; nếu có khoảng trống dọc lớn hơn nửa chiều cao ký tự thì chia 2 dòng, mỗi dòng xếp trái → phải, rồi ghép. Biết số ký tự dòng trên giúp hiển thị đúng <span class="mono">29X6-2566</span> thay vì <span class="mono">29X-625.66</span>.</div></div>
+<div class="q"><div class="t">22. Biển bị nghiêng thì sao?</div>
+<div class="a">Kẻ đường thẳng qua tâm các ký tự (hồi quy tuyến tính) để tính góc; nghiêng &gt; 5° thì xoay ảnh cho thẳng rồi đọc lại. Đo: nghiêng 25° từ 2/12 lên 5–6/12 đúng. Biển thẳng không bị ảnh hưởng.</div></div>
+<div class="q"><div class="t">23. Biển xanh (cơ quan nhà nước) chữ trắng thì sao?</div>
+<div class="a">Model học chủ yếu chữ đen trên nền sáng. Nếu lần đọc đầu không hợp lệ, app đảo màu ảnh (chữ thành đen) rồi đọc lại. Biển xanh mẫu <span class="mono">65A-004.50</span> từ đọc sai thành đọc đúng.</div></div>
+<div class="q"><div class="t">24. Sửa lỗi nhầm chữ/số như thế nào?</div>
+<div class="a">Dựa vào cấu trúc biển VN: 2 ký tự đầu là mã tỉnh (luôn là số), ký tự 3 là seri (luôn là chữ). Ví dụ đọc "3O" ở đầu thì sửa thành "30". Seri 2 chữ (50AB) luôn đi kèm 5 số: nếu giữ chữ mà ra biển hợp lệ thì giữ, ngược lại coi là số bị đọc nhầm.</div></div>
+<div class="q"><div class="t">25. Tại sao nới khung biển 6% trước khi đọc?</div>
+<div class="a">Khung của mô hình đôi khi cắt sát mép, mất một phần ký tự đầu/cuối. Đo trên ảnh mẫu: không nới thì đọc sai, nới 6% thì đọc đúng.</div></div>
+
+<h2>F. Hệ thống, hiệu năng, triển khai</h2>
+<div class="q"><div class="t">26. App chạy nhanh cỡ nào trên máy không có GPU?</div>
+<div class="a">Tìm biển ~27 ms, đọc chữ 15–21 ms, tổng ~67 ms một lần nhận diện → ~15 lần/giây; màn hình ~20 hình/giây; từ lúc biển xuất hiện đến lúc lưu khoảng 1 giây.</div></div>
+<div class="q"><div class="t">27. Làm sao hình camera mượt khi nhận diện chậm?</div>
+<div class="a">Tách hai luồng: luồng hiển thị đọc camera và vẽ liên tục; luồng nền nhận diện trên khung mới nhất. Bản đầu chạy tuần tự chỉ 0,7 hình/giây, sau khi tách đạt ~20 hình/giây.</div></div>
+<div class="q"><div class="t">28. Đóng gói .exe gặp khó khăn gì?</div>
+<div class="a">Thiếu thư viện C của torchvision (lỗi "torchvision::nms does not exist"); thiếu VCRUNTIME140_THREADS.dll trên máy chưa cài Visual C++ mới; OpenCV không ghi được ảnh vào thư mục có dấu tiếng Việt; app chạy ngầm sau khi thoát. Tất cả đã sửa và kiểm tra trên bản .exe thật.</div></div>
+<div class="q"><div class="t">29. Nhiều camera thì chọn thế nào? Sao không chọn theo số?</div>
+<div class="a">Đo được số thứ tự camera đổi giữa các lần cắm (lúc 0 là camera laptop, lúc 0 là DroidCam). App lấy tên camera từ Windows, dùng vị trí lắp đặt để phân biệt camera laptop với webcam rời, cho chọn theo tên (<span class="mono">--source usb</span>).</div></div>
+<div class="q"><div class="t">30. Dữ liệu được lưu ở đâu, định dạng gì?</div>
+<div class="a">Thư mục <span class="mono">output</span> cạnh file exe: <span class="mono">plates.csv</span> (ngày, giờ, biển số, độ tin cậy, đường dẫn ảnh — mở bằng Excel), ảnh cắt biển và ảnh toàn cảnh. Cùng biển trong 30 giây chỉ lưu 1 lần.</div></div>
+<div class="q"><div class="t">31. Kiểm thử phần mềm thế nào?</div>
+<div class="a">54 test tự động (unittest) cho các phần dễ sai: chuẩn hoá, kiểm tra định dạng, ghép dòng, góc nghiêng, đảo màu, lưu file (kể cả thư mục tiếng Việt, Excel đang mở), chọn camera, mất mạng giữa chừng. Mỗi lỗi tìm thấy đều được viết test trước rồi mới sửa.</div></div>
+
+<h2>G. Hạn chế, mở rộng, pháp lý</h2>
+<div class="q"><div class="t">32. Hạn chế lớn nhất hiện nay?</div>
+<div class="a">(1) Chưa đọc biển chữ R và biển quân đội; (2) biển màu ở xa dễ bỏ sót; (3) biển nghiêng nhiều (15–25°) còn sai; (4) độ chính xác đọc chữ mới đo trên tập nhỏ; (5) webcam rời chưa thử thiết bị thật; (6) chỉ chạy Windows, 1 camera.</div></div>
+<div class="q"><div class="t">33. Nếu có thêm thời gian, em sẽ làm gì?</div>
+<div class="a">Bổ sung dữ liệu biển màu và chữ R rồi huấn luyện lại; nắn phối cảnh 4 góc cho biển nghiêng; tập test có đáp án lớn hơn; hỗ trợ nhiều camera, cơ sở dữ liệu, tra cứu và cảnh báo biển trong danh sách.</div></div>
+<div class="q"><div class="t">34. So với hệ thống thương mại ở bãi xe thì sao?</div>
+<div class="a">Hệ thống thương mại dùng camera cố định, góc chuẩn, chiếu sáng hồng ngoại và phần cứng riêng, nên ổn định hơn. Đề tài hướng tới chi phí thấp: laptop + điện thoại/webcam, chạy offline, mã nguồn mở. Trong điều kiện tốt (biển thẳng, đủ sáng, đúng khoảng cách) đạt 77–91% mỗi khung và chốt đúng sau khoảng 1 giây.</div></div>
+<div class="q"><div class="t">35. Ban đêm, trời mưa, biển bẩn thì sao?</div>
+<div class="a">Có 1 ảnh chụp tối trong bộ mẫu đọc đúng, nhưng chưa đo có hệ thống cho đêm/mưa. Camera thường không có hồng ngoại nên ban đêm phụ thuộc đèn chiếu. Đây là hướng cần kiểm thử thêm.</div></div>
+<div class="q hard"><div class="t">36. Biển số là dữ liệu cá nhân? Có vấn đề pháp lý không?</div>
+<div class="a">Biển số + ảnh xe có thể gắn với cá nhân. App chỉ lưu trên máy người dùng, không gửi đi đâu (chế độ mặc định không cần mạng). Khi triển khai thực tế cần thông báo khu vực có camera và có quy định lưu trữ/xoá dữ liệu.</div></div>
+<div class="q hard"><div class="t">37. Giấy phép phần mềm và dữ liệu có vấn đề gì không?</div>
+<div class="a">Dữ liệu CC BY 4.0, ảnh mẫu Wikimedia CC BY-SA: đã ghi nguồn. Ultralytics YOLO26 theo AGPL-3.0: phát hành công khai thì mã nguồn ứng dụng cũng phải mở (đã đưa lên GitHub công khai). Dùng thương mại kín cần giấy phép Enterprise của Ultralytics.</div></div>
+<div class="q hard"><div class="t">38. Em có dùng AI để làm đề tài không? Phần nào là của em?</div>
+<div class="a">Có, em dùng trợ lý lập trình AI (Claude Code) để hỗ trợ viết mã, đo đạc và rà soát. Phần em chịu trách nhiệm: đặt yêu cầu và phạm vi, chọn công nghệ, huấn luyện mô hình trên Colab, thử nghiệm với camera thật, quyết định giữ/bỏ từng cải tiến dựa trên số đo, kiểm tra và phát hành.</div>
+<div class="tip">Trả lời trung thực. Chuẩn bị giải thích được từng bước của luồng xử lý (mục 3 báo cáo) và chạy demo trực tiếp để chứng minh hiểu hệ thống.</div></div>
+
+<h2>H. Câu hỏi demo trực tiếp</h2>
+<div class="q"><div class="t">39. Hội đồng yêu cầu demo ngay: chuẩn bị gì?</div>
+<div class="a">Mở sẵn DroidCam (đã Start, thấy hình) hoặc dùng camera laptop; in sẵn/mở ảnh biển số trên màn hình hoặc điện thoại thứ hai; chạy <span class="mono">BienSo.exe --source samples\test_camera</span> làm phương án dự phòng khi camera trục trặc; mở <span class="mono">output\plates.csv</span> bằng Excel để chứng minh đã lưu.</div></div>
+<div class="q"><div class="t">40. Đang demo mà đọc sai thì xử lý thế nào?</div>
+<div class="a">Giải thích ngay nguyên nhân theo số đo: biển quá nhỏ trong hình (&lt; 100 px), nghiêng, loá sáng. Đưa camera gần hơn, giữ thẳng và yên 2–3 giây. Chỉ ra nhãn "Kiểm tra lại" và cơ chế bỏ phiếu 3 lần giúp không lưu biển sai.</div></div>
+
+<div class="box" style="margin-top:10pt"><b>Mẹo trả lời:</b> (1) luôn trả lời kèm con số đo được; (2) chủ động nêu hạn chế trước khi bị hỏi; (3) không biết thì nói rõ "em chưa đo phần này" và nêu cách sẽ đo; (4) dẫn về demo khi có thể.</div>
+</body></html>

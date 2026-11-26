@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Báo cáo ứng dụng nhận diện biển số xe</title>
+<style>
+@page { size: A4; margin: 18mm 16mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 11pt; line-height: 1.5; color: #111827; }
+h1 { font-size: 22pt; margin: 0 0 4pt; color: #0f172a; }
+h2 { font-size: 15pt; color: #0f172a; border-bottom: 2px solid #22c55e; padding-bottom: 3pt; margin-top: 18pt; page-break-after: avoid; }
+h3 { font-size: 12pt; color: #1e293b; margin: 12pt 0 4pt; page-break-after: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 10pt; page-break-inside: avoid; }
+th, td { border: 1px solid #cbd5e1; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+th { background: #e2e8f0; }
+.mono { font-family: Consolas, monospace; font-size: 9.5pt; background: #f1f5f9; padding: 0 3pt; border-radius: 3px; }
+pre { font-family: Consolas, monospace; font-size: 9pt; background: #0f172a; color: #e2e8f0; padding: 8pt 10pt; border-radius: 6px; white-space: pre-wrap; page-break-inside: avoid; }
+.cover { text-align: center; padding-top: 55mm; page-break-after: always; }
+.cover .sub { font-size: 13pt; color: #475569; margin-top: 8pt; }
+.cover .meta { margin-top: 50mm; font-size: 11pt; color: #334155; line-height: 2; }
+.note { background: #f0fdf4; border-left: 4px solid #22c55e; padding: 6pt 10pt; margin: 8pt 0; page-break-inside: avoid; }
+.warn { background: #fefce8; border-left: 4px solid #eab308; padding: 6pt 10pt; margin: 8pt 0; page-break-inside: avoid; }
+.flow { display: flex; flex-wrap: wrap; gap: 4pt; align-items: center; font-size: 9.5pt; margin: 6pt 0 10pt; }
+.flow span { border: 1px solid #94a3b8; border-radius: 5px; padding: 3pt 6pt; background: #f8fafc; }
+.flow b { color: #16a34a; }
+.pb { page-break-before: always; }
+</style></head><body>
+
+<div class="cover">
+  <h1>ỨNG DỤNG NHẬN DIỆN BIỂN SỐ XE VIỆT NAM</h1>
+  <div class="sub">Phát hiện và đọc biển số theo thời gian thực bằng YOLO26<br>từ camera laptop, camera điện thoại hoặc webcam USB</div>
+  <div class="sub" style="margin-top:20pt"><b>BÁO CÁO: CÔNG NGHỆ – QUÁ TRÌNH XÂY DỰNG – HƯỚNG DẪN SỬ DỤNG</b></div>
+  <div class="meta">
+    Phiên bản ứng dụng: <b>v1.0.3</b> (27/11/2026)<br>
+    Mã nguồn: github.com/PhamDoanTrungDuong/license-plate-detection<br>
+    Người thực hiện: ......................................................<br>
+    Giảng viên hướng dẫn: ......................................................
+  </div>
+</div>
+
+<h2>Mục lục</h2>
+<ol>
+  <li>Giới thiệu và mục tiêu</li><li>Công nghệ sử dụng</li><li>Kiến trúc và luồng xử lý</li>
+  <li>Dữ liệu và huấn luyện mô hình</li><li>Quá trình xây dựng ứng dụng</li><li>Kết quả đo đạc</li>
+  <li>Cấu trúc mã nguồn và kiểm thử</li><li>Hướng dẫn sử dụng chi tiết</li><li>Hạn chế và hướng phát triển</li>
+  <li>Nguồn dữ liệu và giấy phép</li>
+</ol>
+
+<h2>1. Giới thiệu và mục tiêu</h2>
+<p>Ứng dụng chạy trên máy tính Windows, nhận hình từ camera, <b>tự khoanh khung quanh biển số xe</b>, <b>đọc chữ trên biển</b> và <b>lưu kết quả</b> (ngày, giờ, biển số, ảnh) vào file Excel (CSV). Người dùng chỉ cần cầm điện thoại hoặc đặt webcam hướng vào xe.</p>
+<p><b>Yêu cầu ban đầu:</b> viết bằng Python, dùng YOLO thế hệ 2026 (YOLO26), hiển thị khung biển số trên màn hình laptop, lưu kết quả vào máy, dùng được camera điện thoại qua cáp USB-C.</p>
+<p><b>Kết quả đạt được:</b></p>
+<ul>
+  <li>Hỗ trợ 3 loại camera: camera laptop, điện thoại (qua DroidCam), webcam USB rời; chọn theo tên.</li>
+  <li>Đọc được biển ô tô và xe máy, biển 1 dòng và 2 dòng, seri 1–2 chữ, biển 4–5 số.</li>
+  <li>Chạy hoàn toàn <b>không cần Internet</b>, trên CPU laptop thông thường (không cần card đồ hoạ).</li>
+  <li>Đóng gói thành <span class="mono">BienSo.exe</span>, người dùng không cần cài Python; phát hành trên GitHub.</li>
+</ul>
+
+<h2>2. Công nghệ sử dụng</h2>
+<table>
+<tr><th style="width:24%">Công nghệ</th><th style="width:36%">Vai trò trong ứng dụng</th><th>Lý do chọn</th></tr>
+<tr><td><b>Python 3.12</b></td><td>Ngôn ngữ chính</td><td>Hệ sinh thái AI/thị giác máy tính mạnh nhất; theo yêu cầu đề bài.</td></tr>
+<tr><td><b>Ultralytics YOLO26n</b></td><td>Hai mô hình: <i>tìm biển số</i> (plate.pt) và <i>nhận diện từng ký tự</i> (chars.pt)</td><td>Thế hệ YOLO mới nhất; bản "n" (nano) nhỏ, tối ưu cho CPU; huấn luyện lại dễ.</td></tr>
+<tr><td><b>PyTorch (bản CPU)</b></td><td>Nền chạy mô hình YOLO</td><td>Ultralytics dựa trên PyTorch; bản CPU chạy được trên mọi laptop.</td></tr>
+<tr><td><b>OpenCV</b></td><td>Đọc camera (Media Foundation), xử lý ảnh (cắt, xoay, đảo màu), hiển thị cửa sổ</td><td>Thư viện xử lý ảnh chuẩn; hỗ trợ webcam UVC và camera ảo DroidCam.</td></tr>
+<tr><td><b>ByteTrack</b> (Ultralytics + <span class="mono">lap</span>)</td><td>Theo dõi từng biển số qua các khung hình (gán mã track)</td><td>Cho phép "bỏ phiếu" nhiều lần đọc của cùng một xe, tránh lưu trùng.</td></tr>
+<tr><td><b>Pillow + NumPy</b></td><td>Vẽ chữ tiếng Việt có dấu lên giao diện; xử lý mảng ảnh</td><td>OpenCV không vẽ được dấu tiếng Việt.</td></tr>
+<tr><td><b>Roboflow Universe</b></td><td>Nguồn 2 bộ dữ liệu huấn luyện; chế độ nhận diện trên cloud (tuỳ chọn)</td><td>Có sẵn dữ liệu biển số Việt Nam đã gán nhãn, giấy phép CC BY 4.0.</td></tr>
+<tr><td><b>Google Colab (GPU T4)</b></td><td>Huấn luyện 2 mô hình</td><td>Miễn phí; laptop không có GPU rời (huấn luyện CPU mất ~2 giờ cho 10 epoch).</td></tr>
+<tr><td><b>DroidCam</b></td><td>Biến điện thoại thành webcam qua cáp USB-C</td><td>Ổn định, miễn phí, Windows nhận như webcam thường.</td></tr>
+<tr><td><b>Windows Device Enumeration</b> (PowerShell)</td><td>Lấy tên + vị trí lắp đặt của từng camera</td><td>Có sẵn trên Windows 10/11, không cần thêm thư viện.</td></tr>
+<tr><td><b>PyInstaller</b></td><td>Đóng gói thành BienSo.exe</td><td>Người dùng không cần cài Python.</td></tr>
+<tr><td><b>unittest, Git, GitHub Releases</b></td><td>Kiểm thử tự động (54 test), quản lý mã nguồn, phát hành</td><td>Có sẵn trong Python / miễn phí.</td></tr>
+</table>
+
+<h2>3. Kiến trúc và luồng xử lý</h2>
+<h3>3.1. Luồng xử lý một khung hình</h3>
+<div class="flow">
+  <span>Camera 1280×720</span><b>→</b><span>YOLO26 tìm biển (plate.pt)</span><b>→</b><span>ByteTrack gán mã xe</span><b>→</b>
+  <span>Cắt vùng biển (nới 6%)</span><b>→</b><span>YOLO26 tìm từng ký tự (chars.pt)</span><b>→</b><span>Ghép 1 hoặc 2 dòng</span><b>→</b>
+  <span>Xoay thẳng / đảo màu nếu cần</span><b>→</b><span>Chuẩn hoá + kiểm tra định dạng biển VN</span><b>→</b>
+  <span>Bỏ phiếu: đủ 3 lần giống nhau</span><b>→</b><span>Lưu CSV + ảnh (chống trùng 30 s)</span>
+</div>
+<h3>3.2. Hai luồng chạy song song</h3>
+<ul>
+  <li><b>Luồng hiển thị:</b> liên tục lấy hình từ camera và vẽ lên màn hình (~20 hình/giây), không phải chờ.</li>
+  <li><b>Luồng nhận diện (chạy nền):</b> lấy khung hình mới nhất, tìm biển và đọc chữ (~15 lần/giây); xong thì báo kết quả để luồng hiển thị vẽ khung.</li>
+</ul>
+<p>Nhờ tách hai luồng, hình camera mượt kể cả khi nhận diện chậm (bản đầu chạy tuần tự chỉ đạt 0,7 hình/giây).</p>
+<h3>3.3. Các kỹ thuật xử lý chính</h3>
+<table>
+<tr><th style="width:28%">Kỹ thuật</th><th>Cách làm và lý do</th></tr>
+<tr><td>Ghép ký tự thành dòng</td><td>Sắp xếp ký tự theo toạ độ dọc; nếu có khoảng trống dọc lớn hơn nửa chiều cao ký tự thì chia 2 dòng (biển xe máy, biển vuông). Mỗi dòng xếp trái → phải.</td></tr>
+<tr><td>Xoay thẳng biển nghiêng</td><td>Kẻ đường thẳng qua tâm các ký tự (hồi quy tuyến tính) để tính góc; nghiêng quá 5° thì xoay ảnh rồi đọc lại.</td></tr>
+<tr><td>Đảo màu</td><td>Biển xanh/đỏ chữ trắng: lần đọc đầu không hợp lệ thì đảo màu ảnh (chữ thành đen trên nền sáng) rồi đọc lại.</td></tr>
+<tr><td>Chuẩn hoá theo vị trí</td><td>2 ký tự đầu luôn là số (mã tỉnh), ký tự thứ 3 luôn là chữ (seri): sửa nhầm lẫn O↔0, I↔1, B↔8, S↔5, A↔4... theo vị trí. Seri 2 chữ (50AB, 29LD) luôn đi kèm 5 số: dùng quy tắc này để phân biệt chữ thật với số bị đọc nhầm.</td></tr>
+<tr><td>Kiểm tra định dạng</td><td>Biểu thức chính quy cho biển dân sự VN; biển 2 dòng còn kiểm tra dòng trên là seri, dòng dưới đủ 4–5 số. Sai định dạng thì loại, không lưu.</td></tr>
+<tr><td>Bỏ phiếu</td><td>Mỗi xe (track) chỉ được chốt khi đọc ra cùng một chuỗi 3 lần; sau đó ngừng đọc để tiết kiệm CPU.</td></tr>
+<tr><td>Chọn camera theo tên</td><td>Số thứ tự camera đổi giữa các lần cắm (đã đo được), nên app lấy tên camera từ Windows; dùng vị trí lắp đặt (Front/Back) để phân biệt camera laptop với webcam rời.</td></tr>
+</table>
+
+<h2 class="pb">4. Dữ liệu và huấn luyện mô hình</h2>
+<table>
+<tr><th></th><th>Mô hình tìm biển (plate.pt)</th><th>Mô hình đọc ký tự (chars.pt)</th></tr>
+<tr><td>Bộ dữ liệu</td><td>vietnam-license-plate-hjswj v2 (Roboflow)</td><td>character-license-plate v1 (Roboflow)</td></tr>
+<tr><td>Số ảnh</td><td>3.132 train / 1.233 valid / 169 test</td><td>8.025 train / 1.143 valid (ảnh cận biển số)</td></tr>
+<tr><td>Số lớp</td><td>Biển số (nhãn dạng đa giác)</td><td>30 ký tự: 0–9 và 20 chữ cái dùng trên biển VN (không có R)</td></tr>
+<tr><td>Huấn luyện</td><td>YOLO26n, 60 epoch, ảnh 640, Colab T4</td><td>YOLO26n, 60 epoch, ảnh 320, Colab T4</td></tr>
+<tr><td>Kết quả</td><td>mAP50 <b>0,974</b>; precision 0,990; recall 0,971 (169 ảnh test)</td><td>mAP50 <b>0,980</b>; precision 0,978; recall 0,962 (9.262 ký tự valid)</td></tr>
+<tr><td>Tốc độ CPU</td><td>~27–31 ms/khung</td><td>~8 ms/biển (15–21 ms cả bước đọc)</td></tr>
+</table>
+<div class="note"><b>mAP50</b> (mean Average Precision tại IoU 0,5): độ chính xác trung bình khi coi khung dự đoán là đúng nếu trùng ít nhất 50% với khung thật. <b>Precision</b>: trong các khung mô hình khoanh, bao nhiêu % là đúng. <b>Recall</b>: trong các đối tượng thật, bao nhiêu % được tìm thấy.</div>
+
+<h2>5. Quá trình xây dựng ứng dụng</h2>
+<p>Ứng dụng được phát triển theo từng vòng: <b>lập kế hoạch → viết test → viết code → đo kết quả thật → giữ hoặc bỏ</b>. Quá trình có sử dụng trợ lý lập trình AI (Claude Code) để viết mã, đo đạc và rà soát; mọi thay đổi đều được kiểm chứng bằng test tự động và số đo trên ảnh thật.</p>
+<table>
+<tr><th style="width:16%">Giai đoạn</th><th>Việc đã làm</th><th style="width:30%">Bài học / quyết định</th></tr>
+<tr><td>1. Khung ứng dụng</td><td>Đọc camera, vẽ khung, lưu CSV + ảnh, chống lưu trùng; đọc chữ bằng EasyOCR; test cho phần chuẩn hoá biển số.</td><td>Tách logic thuần để test được không cần camera.</td></tr>
+<tr><td>2. Mô hình tìm biển</td><td>Dùng tạm mô hình cloud Roboflow; sau đó huấn luyện plate.pt trên Colab.</td><td>Mô hình trên máy nhanh gấp 10–18 lần cloud, không cần mạng.</td></tr>
+<tr><td>3. Camera điện thoại</td><td>DroidCam qua USB; DroidCam bản mới chỉ mở được bằng Media Foundation (không phải DirectShow); xin ảnh 1280×720.</td><td>Đo thực tế thay vì đoán (hình xanh lá = DroidCam chưa truyền).</td></tr>
+<tr><td>4. Tăng tốc</td><td>Tách luồng hiển thị/nhận diện; thu nhỏ ảnh gửi cloud; vẽ chữ một lần rồi dán lại.</td><td>0,7 → ~20 hình/giây trên màn hình.</td></tr>
+<tr><td>5. Giao diện</td><td>Thanh trạng thái (TRỰC TIẾP/LỖI), thẻ "Biển số mới nhất", lịch sử, nhãn "Kiểm tra lại" khi độ tin cậy &lt; 60%.</td><td>Không truyền thông tin chỉ bằng màu (luôn kèm chữ).</td></tr>
+<tr><td>6. Đóng gói .exe</td><td>PyInstaller; sửa lỗi thiếu DLL torchvision và VCRUNTIME140_THREADS; sửa lỗi đường dẫn có dấu tiếng Việt; app tự tắt hẳn khi thoát.</td><td>Kiểm tra trên bản .exe thật, không chỉ trên mã nguồn.</td></tr>
+<tr><td>7. Đọc chữ chính xác hơn</td><td>Đo thấy EasyOCR chỉ đúng ~50%/khung → huấn luyện chars.pt; thêm xoay thẳng, đảo màu; sửa lỗi seri 2 chữ; bỏ hẳn EasyOCR.</td><td>12/13 ảnh mẫu đúng (trước 9/13), nhanh gấp 6, gói nhẹ hơn ~115 MB.</td></tr>
+<tr><td>8. Chọn camera</td><td>Hiện tên + loại camera, chọn theo tên, ưu tiên webcam rời.</td><td>Số thứ tự camera không cố định giữa các lần cắm.</td></tr>
+</table>
+<div class="warn"><b>Các hướng đã thử nhưng bỏ vì đo không có lợi:</b> bỏ phiếu theo từng ký tự (không chốt đúng hơn); tăng độ phân giải đầu vào để bắt biển màu (biển này tốt thì biển khác kém đi); gộp "xoay + đảo màu" (không đúng thêm ảnh nào trên 84 ảnh thử). Nguyên tắc: <i>code không có lợi đo được thì không giữ</i>.</div>
+
+<h2 class="pb">6. Kết quả đo đạc</h2>
+<h3>6.1. Tốc độ (CPU laptop, không GPU)</h3>
+<table>
+<tr><th>Bước</th><th>Thời gian</th></tr>
+<tr><td>Tìm biển (YOLO26n, ảnh 640)</td><td>~27 ms</td></tr>
+<tr><td>Theo dõi xe (track)</td><td>~33 ms</td></tr>
+<tr><td>Đọc chữ 1 biển (chars.pt)</td><td>15–21 ms (EasyOCR cũ: 49–126 ms)</td></tr>
+<tr><td>Vẽ giao diện</td><td>~3–9 ms</td></tr>
+<tr><td><b>Tổng 1 lần nhận diện</b></td><td><b>~67 ms → ~15 lần/giây</b>; màn hình ~20 hình/giây; chốt biển sau khoảng 1 giây</td></tr>
+</table>
+<h3>6.2. Độ chính xác đọc chữ</h3>
+<table>
+<tr><th></th><th>EasyOCR (v1.0.2)</th><th>chars.pt (v1.0.3)</th></tr>
+<tr><td>13 ảnh mẫu có đáp án</td><td>9/13</td><td><b>12/13</b> (ảnh còn lại là biển chữ R, bị loại chứ không lưu sai)</td></tr>
+<tr><td>Sai nhưng vẫn lưu</td><td>1</td><td><b>0</b></td></tr>
+<tr><td>1 khung giống camera, biển rộng 200 px</td><td>55%</td><td><b>91%</b></td></tr>
+<tr><td>… biển rộng 130 px</td><td>50%</td><td><b>83%</b></td></tr>
+<tr><td>… biển rộng 100 px</td><td>46%</td><td><b>77%</b></td></tr>
+<tr><td>… biển rộng 80 px</td><td>38%</td><td><b>69%</b></td></tr>
+</table>
+<h3>6.3. Khoảng cách dùng tốt (biển rộng 130–200 px trong khung 1280×720)</h3>
+<table>
+<tr><th>Loại biển (chiều rộng thật)</th><th>Điện thoại (góc nhìn ~70°)</th><th>Webcam 720p (góc nhìn ~60°, ước tính)</th></tr>
+<tr><td>Ô tô biển dài (52 cm)</td><td>2,4 – 3,7 m</td><td>~3 – 4,5 m</td></tr>
+<tr><td>Ô tô biển vuông (33 cm)</td><td>1,5 – 2,3 m</td><td>~2 – 3 m</td></tr>
+<tr><td>Xe máy (19 cm)</td><td>0,9 – 1,4 m</td><td>~1 – 1,6 m</td></tr>
+</table>
+<h3>6.4. Biển nghiêng (12 ảnh xoay bằng phần mềm)</h3>
+<table>
+<tr><th>Góc nghiêng</th><th>0°</th><th>8°</th><th>15°</th><th>25°</th></tr>
+<tr><td>Trước khi có xoay thẳng</td><td>12/12</td><td>10/12</td><td>9/12</td><td>2/12</td></tr>
+<tr><td>Sau khi có xoay thẳng</td><td>12/12</td><td>10–11/12</td><td>8–9/12</td><td>5–6/12</td></tr>
+</table>
+<p style="font-size:9.5pt;color:#475569">Phương pháp: khoảng cách suy ra bằng cách thu nhỏ ảnh biển, làm mờ, nén JPEG cho giống ảnh camera, kết hợp giả định góc nhìn camera. Ngoài thực tế còn rung tay, ánh sáng, góc chéo nên khoảng cách tốt có thể ngắn hơn.</p>
+
+<h2>7. Cấu trúc mã nguồn và kiểm thử</h2>
+<table>
+<tr><th style="width:24%">File</th><th>Chức năng</th></tr>
+<tr><td><span class="mono">app.py</span></td><td>Chương trình chính: chọn camera, vòng lặp camera/ảnh/video, hai luồng, phím tắt</td></tr>
+<tr><td><span class="mono">ocr.py</span></td><td>Cắt biển, đọc ký tự bằng chars.pt, ghép dòng, xoay thẳng, đảo màu</td></tr>
+<tr><td><span class="mono">plate_text.py</span></td><td>Chuẩn hoá, kiểm tra định dạng, định dạng hiển thị (51F-123.45), bỏ phiếu</td></tr>
+<tr><td><span class="mono">storage.py</span></td><td>Lưu ảnh + plates.csv, chống trùng 30 giây; chịu được đường dẫn tiếng Việt và Excel đang mở file</td></tr>
+<tr><td><span class="mono">ui.py</span></td><td>Giao diện: thanh trạng thái, nhãn biển, thẻ biển mới nhất, lịch sử</td></tr>
+<tr><td><span class="mono">config.py</span></td><td>Thông số (ngưỡng tin cậy, kích thước ảnh, đường dẫn model…)</td></tr>
+<tr><td><span class="mono">roboflow_detector.py</span></td><td>Chế độ nhận diện trên cloud (tuỳ chọn, cần API key)</td></tr>
+<tr><td><span class="mono">tests/</span></td><td><b>54 test tự động</b> (unittest), tất cả đạt</td></tr>
+<tr><td><span class="mono">BienSo.spec</span></td><td>Cấu hình đóng gói .exe bằng PyInstaller</td></tr>
+</table>
+
+<h2 class="pb">8. Hướng dẫn sử dụng chi tiết</h2>
+<h3>8.1. Yêu cầu</h3>
+<ul>
+  <li>Windows 10/11 bản 64-bit, ổ đĩa trống khoảng 1,5 GB. Không cần Internet, không cần cài Python.</li>
+  <li>Ít nhất một camera: camera laptop, <b>hoặc</b> webcam USB, <b>hoặc</b> điện thoại + cáp USB-C (cần cài DroidCam).</li>
+</ul>
+<h3>8.2. Cài đặt</h3>
+<ol>
+  <li>Vào <b>github.com/PhamDoanTrungDuong/license-plate-detection/releases/latest</b>, tải <span class="mono">BienSo-v1.0.3-windows.zip</span> (~320 MB).</li>
+  <li>Chuột phải file zip → <b>Extract All</b> (giải nén). Không chạy thẳng trong file zip.</li>
+  <li>Trong thư mục giải nén có <span class="mono">BienSo.exe</span>, <span class="mono">_internal</span>, <span class="mono">samples</span>, <span class="mono">DOC_TRUOC.txt</span>. Giữ nguyên <span class="mono">_internal</span> cạnh file exe.</li>
+  <li>Lần đầu mở, nếu Windows báo "Windows protected your PC": bấm <b>More info → Run anyway</b>.</li>
+</ol>
+<h3>8.3. Thử nhanh bằng ảnh mẫu (chưa cần camera)</h3>
+<p>Mở <b>cmd</b> trong thư mục app (gõ <span class="mono">cmd</span> vào thanh địa chỉ của File Explorer), chạy:</p>
+<pre>BienSo.exe --source samples\test_camera</pre>
+<p>Mỗi ảnh hiện ra có khung quanh biển số; phím bất kỳ sang ảnh tiếp, phím <b>q</b> để thoát. Đáp án ở <span class="mono">samples\test_camera\DAP_AN.md</span>.</p>
+<h3>8.4. Chuẩn bị camera</h3>
+<ul>
+  <li><b>Camera laptop:</b> không cần làm gì.</li>
+  <li><b>Webcam USB rời:</b> cắm vào cổng USB, đợi vài giây cho Windows nhận (không cần driver). Gắn cố định, hướng thẳng vào chỗ xe dừng.</li>
+  <li><b>Điện thoại:</b> cài <b>DroidCam</b> trên điện thoại và <b>DroidCam Client</b> trên máy tính (dev47apps.com). Android: bật <i>Gỡ lỗi USB</i> (Cài đặt → Thông tin điện thoại → bấm 7 lần vào "Số hiệu bản tạo" → Tuỳ chọn nhà phát triển → Gỡ lỗi USB). Cắm cáp, mở DroidCam trên điện thoại, trên máy tính chọn <b>USB → Start</b>, đợi thấy hình.</li>
+</ul>
+<h3>8.5. Chạy ứng dụng và chọn camera</h3>
+<p>Bấm đúp <span class="mono">BienSo.exe</span>. App liệt kê camera kèm tên và loại:</p>
+<pre>Tìm thấy camera:
+   0: DroidCam Video  (điện thoại)
+   1: Integrated Camera  (camera laptop)
+   2: USB2.0 HD UVC WebCam  (camera rời (USB))
+Gõ số camera rồi Enter (chỉ Enter = 2):</pre>
+<p>Gõ số camera rồi Enter. Chỉ nhấn Enter: tự ưu tiên <b>webcam rời → điện thoại → camera laptop</b>. Số thứ tự có thể đổi giữa các lần cắm, nên luôn nhìn tên.</p>
+<h3>8.6. Đọc giao diện</h3>
+<table>
+<tr><th style="width:30%">Thành phần</th><th>Ý nghĩa</th></tr>
+<tr><td>Thanh trên cùng</td><td><b>● TRỰC TIẾP</b> (xanh) / <b>● LỖI NHẬN DIỆN</b> (đỏ) / <b>● CHẾ ĐỘ ẢNH</b>; model; FPS; số biển đã lưu; đồng hồ</td></tr>
+<tr><td>Khung <b>vàng</b> "Đang đọc..."</td><td>Đã thấy biển, đang đọc chữ</td></tr>
+<tr><td>Khung <b>xanh lá</b> có biển số</td><td>Đã đọc xong (3 lần giống nhau) và <b>đã lưu</b></td></tr>
+<tr><td>Cột phải "Biển số mới nhất"</td><td>Ảnh biển, biển số, giờ, thanh độ tin cậy; nhãn <b>MỚI</b> trong 5 giây; nhãn <b>Kiểm tra lại</b> khi độ tin cậy dưới 60%</td></tr>
+<tr><td>Lịch sử</td><td>4 biển lưu trước đó</td></tr>
+<tr><td>Dòng dưới</td><td>Phím tắt, tên camera đang dùng, nơi lưu kết quả</td></tr>
+</table>
+<p><b>Cách cầm/đặt camera:</b> biển nằm thẳng, đủ sáng, giữ yên 2–3 giây, khoảng cách theo bảng mục 6.3. <b>Phím:</b> <span class="mono">q</span>/<span class="mono">Esc</span> thoát (app tắt hẳn), <span class="mono">s</span> chụp lưu khung hình đang thấy.</p>
+<h3>8.7. Kết quả lưu ở đâu</h3>
+<table>
+<tr><th style="width:30%">Đường dẫn (cạnh BienSo.exe)</th><th>Nội dung</th></tr>
+<tr><td><span class="mono">output\plates.csv</span></td><td>Ngày, giờ, biển số, dạng hiển thị, độ tin cậy, đường dẫn ảnh. Mở bằng Excel.</td></tr>
+<tr><td><span class="mono">output\crops\</span></td><td>Ảnh cắt riêng từng biển</td></tr>
+<tr><td><span class="mono">output\frames\</span></td><td>Ảnh toàn cảnh lúc đọc được</td></tr>
+</table>
+<p>Cùng một biển trong 30 giây chỉ lưu 1 lần. Nên đóng Excel trước khi chạy app (Excel đang mở file thì app báo và bỏ qua lần lưu đó, không bị tắt).</p>
+<h3>8.8. Lệnh nâng cao</h3>
+<pre>BienSo.exe --source usb            webcam rời (theo một phần tên camera)
+BienSo.exe --source droid          điện thoại qua DroidCam
+BienSo.exe --source integrated     camera laptop
+BienSo.exe --source D:\anh\xe.jpg  nhận diện 1 ảnh
+BienSo.exe --source D:\anh         nhận diện cả thư mục ảnh
+BienSo.exe --source D:\video.mp4   nhận diện file video
+BienSo.exe --conf 0.3              hạ ngưỡng tin cậy (mặc định 0.4)</pre>
+<h3>8.9. Xử lý lỗi thường gặp</h3>
+<table>
+<tr><th style="width:36%">Hiện tượng</th><th>Cách xử lý</th></tr>
+<tr><td>Hình camera toàn màu xanh lá</td><td>DroidCam chưa truyền: trong DroidCam Client chọn File → Exit, mở lại, Start; vẫn bị thì khởi động lại máy.</td></tr>
+<tr><td>"Không tìm thấy camera nào"</td><td>Chưa cắm webcam / chưa bấm Start trong DroidCam Client.</td></tr>
+<tr><td>"Không mở được camera …"</td><td>Đóng các app đang dùng camera (Zoom, Teams, Camera).</td></tr>
+<tr><td>Phần mềm diệt virus chặn BienSo.exe</td><td>Thêm thư mục app vào danh sách ngoại lệ (app đóng gói bằng PyInstaller hay bị nhận nhầm).</td></tr>
+<tr><td>Khung vàng mãi, không ra chữ</td><td>Lại gần hơn, giữ thẳng, đủ sáng, tránh loá.</td></tr>
+<tr><td>Đọc sai 1–2 ký tự</td><td>Giữ camera lâu và thẳng hơn để app bỏ phiếu nhiều lần.</td></tr>
+</table>
+<h3>8.10. Chạy từ mã nguồn (dành cho người phát triển)</h3>
+<pre>git clone https://github.com/PhamDoanTrungDuong/license-plate-detection.git
+cd license-plate-detection
+py -3.12 -m venv .venv
+.venv\Scripts\pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+.venv\Scripts\python app.py                          # chạy app
+.venv\Scripts\python -m unittest discover -s tests   # chạy 54 test
+.venv\Scripts\pyinstaller BienSo.spec --noconfirm    # đóng gói .exe</pre>
+
+<h2 class="pb">9. Hạn chế và hướng phát triển</h2>
+<table>
+<tr><th style="width:38%">Hạn chế hiện tại</th><th>Hướng phát triển</th></tr>
+<tr><td>Chưa đọc được biển rơ-moóc có chữ <b>R</b> (dữ liệu ký tự không có R)</td><td>Bổ sung ảnh có chữ R rồi huấn luyện lại chars.pt</td></tr>
+<tr><td>Biển xanh, biển đỏ ở xa dễ bị bỏ sót (dữ liệu tìm biển chỉ 0,2% biển màu); chưa hỗ trợ biển quân đội</td><td>Thêm 200–300 ảnh biển màu, huấn luyện lại plate.pt; thêm định dạng biển quân đội</td></tr>
+<tr><td>Biển nghiêng 15–25° đọc 1 khung còn sai ~19%</td><td>Nắn phối cảnh 4 góc (perspective transform) thay cho xoay phẳng</td></tr>
+<tr><td>Độ chính xác đọc chữ mới đo trên 13 ảnh có đáp án</td><td>Gán đáp án cho bộ test lớn hơn (vài trăm biển) và đo lại</td></tr>
+<tr><td>Webcam USB rời chưa thử trên thiết bị thật</td><td>Thử với webcam 720p/1080p, đo FPS và khoảng cách thực tế</td></tr>
+<tr><td>Chỉ chạy trên Windows, một camera mỗi lần</td><td>Nhiều camera cùng lúc, cơ sở dữ liệu, tra cứu/đối chiếu biển, cảnh báo biển trong danh sách</td></tr>
+</table>
+
+<h2>10. Nguồn dữ liệu và giấy phép</h2>
+<ul>
+  <li><b>Ultralytics YOLO26</b>: giấy phép AGPL-3.0 (phát hành công khai thì mã nguồn ứng dụng cũng cần mở theo AGPL).</li>
+  <li><b>Dữ liệu tìm biển</b>: vietnam-license-plate-hjswj v2 (Roboflow Universe), CC BY 4.0.</li>
+  <li><b>Dữ liệu ký tự</b>: character-license-plate v1 (Roboflow Universe, fat-y39us), CC BY 4.0.</li>
+  <li><b>Ảnh mẫu</b>: Wikimedia Commons (CC BY-SA) và bộ dữ liệu trên; nguồn từng ảnh trong <span class="mono">samples/test_camera/NGUON_ANH.txt</span>.</li>
+  <li><b>DroidCam</b>: phần mềm của Dev47Apps (bản miễn phí có dòng chữ "using droidcam.app" trên hình HD).</li>
+</ul>
+</body></html>
