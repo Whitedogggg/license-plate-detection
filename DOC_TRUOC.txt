@@ -89,7 +89,8 @@ BƯỚC 4 — CHẠY VỚI CAMERA
          Khung VÀNG "Đang đọc..."      = đang đọc chữ
          Khung XANH LÁ có biển số     = đã đọc xong và ĐÃ LƯU
     8. Phím q hoặc Esc: thoát.   Phím s: chụp lưu ảnh đang thấy.
-       Thoát xong, cửa sổ đen ghi "Nhấn Enter để đóng" > nhấn Enter.
+       App tắt hẳn ngay khi thoát (không chạy ngầm, không tốn RAM). Chỉ khi có LỖI,
+       cửa sổ đen mới giữ lại để bạn đọc, ghi "Nhấn Enter để đóng" > đọc lỗi rồi nhấn Enter.
 
 
 KẾT QUẢ LƯU Ở ĐÂU?

@@ -127,7 +127,7 @@ def run_images(folder: str, model, reader: PlateReader, store: PlateStore, scree
                 save_plate(store, screen, plate, top_len, crop, frame, conf)
             print(f"{name}: {format_plate(plate, top_len) if ok else '(không đọc được: ' + plate + ')'}")
             drawn.append((box, format_plate(plate, top_len) if ok else "?", ok))
-        canvas = screen.render(frame, drawn, fps=None, hint=f"{name}    Phím bất kỳ: ảnh tiếp    q / Esc: thoát")
+        canvas = screen.render(frame, drawn, fps=None, state="image", info=name)
         if not window_ready:  # chỉ đặt cỡ 1 lần, để cỡ người dùng tự kéo được giữ khi sang ảnh khác
             setup_window(WINDOW, canvas.shape[1], canvas.shape[0])
             window_ready = True
@@ -177,7 +177,7 @@ def run_stream(cap: cv2.VideoCapture, model, reader: PlateReader, store: PlateSt
     pool = ThreadPoolExecutor(max_workers=1)
     job, drawn = None, []
     fps, t_prev = 0.0, time.time()
-    window_ready, last_error = False, ""
+    window_ready, last_error, error_until = False, "", 0.0
     try:
         while True:
             ok, frame = cap.read()
@@ -190,6 +190,7 @@ def run_stream(cap: cv2.VideoCapture, model, reader: PlateReader, store: PlateSt
                     try:
                         drawn = job.result()
                     except Exception as e:  # mất mạng chốc lát khi dùng cloud: báo rồi thử lại ở khung sau, không tắt app
+                        error_until = now + 3  # thanh trên báo "LỖI NHẬN DIỆN" thêm 3 s, không ghi "TRỰC TIẾP" khi đang hỏng
                         if str(e) != last_error:
                             print(f"⚠ Lỗi nhận diện, đang thử lại: {e}")
                             last_error = str(e)
@@ -198,7 +199,8 @@ def run_stream(cap: cv2.VideoCapture, model, reader: PlateReader, store: PlateSt
                     drawn, job = job.result(), None
             fps = 0.9 * fps + 0.1 / max(now - t_prev, 1e-6)
             t_prev = now
-            canvas = screen.render(frame, drawn, fps)
+            canvas = screen.render(frame, drawn, fps, state="error" if now < error_until else "live",
+                                   info=f"Lưu tại: {config.OUTPUT_DIR}")
             if not window_ready:
                 setup_window(WINDOW, canvas.shape[1], canvas.shape[0])
                 window_ready = True
@@ -271,14 +273,16 @@ def main() -> None:
 if __name__ == "__main__":
     if not config.FROZEN:
         main()
-    else:  # mở .exe bằng double-click: giữ cửa sổ đen lại để kịp đọc kết quả hoặc lỗi
+    else:  # bản .exe: thoát bình thường thì tắt hẳn ngay (không để tiến trình ~1 GB RAM nằm chờ);
+        # chỉ khi có lỗi mới giữ cửa sổ đen lại cho người dùng kịp đọc
         try:
             main()
         except SystemExit as e:
             if e.code not in (None, 0):
                 print(e.code)
+                input("\nNhấn Enter để đóng...")
         except Exception:
             import traceback
 
             traceback.print_exc()
-        input("\nNhấn Enter để đóng...")
+            input("\nNhấn Enter để đóng...")
