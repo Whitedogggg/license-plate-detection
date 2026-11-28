@@ -3,7 +3,8 @@
 Chạy:  python app.py                    (hiện danh sách camera để chọn)
        python app.py --source usb       (chọn camera theo một phần tên: usb, droid, integrated...)
        python app.py --source samples/  (thư mục ảnh, phím bất kỳ để sang ảnh kế)
-Phím:  q / Esc thoát, s lưu tay ảnh toàn khung.
+       python app.py --serial COM5 --limit 20  (bắn tốc độ: chỉ lưu biển xe vi phạm, gửi biển lên LCD Arduino)
+Phím:  q / Esc thoát, s lưu tay ảnh toàn khung, v giả một lần vi phạm (khi --serial).
 """
 import argparse
 import os
@@ -98,9 +99,9 @@ def read_plate(frame, xyxy, reader: CharReader):
     return crop, text, top_len, is_valid(text, top_len)
 
 
-def save_plate(store: PlateStore, screen: Screen, plate: str, top_len, crop, frame, conf: float) -> bool:
+def save_plate(store: PlateStore, screen: Screen, plate: str, top_len, crop, frame, conf: float, kmh=None) -> bool:
     """Lưu vào CSV + ảnh và hiện lên cột "Biển số vừa đọc"; False nếu trùng hoặc không ghi được."""
-    if not store.save(plate, crop, frame, conf, top_len=top_len):
+    if not store.save(plate, crop, frame, conf, top_len=top_len, speed_kmh=kmh):
         return False
     screen.add_saved(crop, format_plate(plate, top_len), conf)
     return True
@@ -141,11 +142,28 @@ def run_images(folder: str, model, reader: CharReader, store: PlateStore, screen
 
 
 def run_stream(cap: cv2.VideoCapture, model, reader: CharReader, store: PlateStore, screen: Screen,
-               read_every: int = 2, sync: bool = False, camera: str = "") -> None:
+               read_every: int = 2, sync: bool = False, camera: str = "", link=None) -> None:
+    """link (SpeedLink, khi --serial): chỉ lưu biển của xe vi phạm tốc độ và gửi biển đó xuống LCD."""
     voter = Voter()
     last_seen: dict[int, float] = {}
     top_lens: dict[int, int | None] = {}  # độ dài dòng trên của lần đọc gần nhất mỗi track, để hiển thị biển 2 dòng
+    shots: dict[int, tuple] = {}  # --serial: ảnh lúc chốt biển của mỗi track, chờ có vi phạm mới lưu
     processed = 0
+
+    def handle_violation(picked) -> None:
+        best, kmh = picked
+        clock = time.strftime("%H:%M:%S")
+        if best is None:
+            print(f"{clock}  VI PHẠM {kmh:.0f} km/h nhưng không đọc được biển")
+            link.send_plate("Khong doc duoc")
+            return
+        plate, top_len, crop, shot, conf = shots[best[2]]
+        shown = format_plate(plate, top_len)
+        link.send_plate(shown)  # gửi LCD trước: lưu có lỗi (đầy đĩa...) thì LCD vẫn hiện biển
+        dup = time.time() - store.last_saved.get(plate, float("-inf")) < store.dedupe
+        saved = save_plate(store, screen, plate, top_len, crop, shot, conf, kmh)
+        note = "đã lưu" if saved else "biển này đã lưu trong 30 s trước" if dup else "CHƯA LƯU ĐƯỢC, xem ⚠ ở trên"
+        print(f"{clock}  {shown}  VI PHẠM {kmh:.0f} km/h  ({note})")
 
     def process(frame):
         """Phát hiện + đọc chữ một khung (chạy ở luồng nền). Trả [(box, nhãn, màu)] để vẽ."""
@@ -153,7 +171,7 @@ def run_stream(cap: cv2.VideoCapture, model, reader: CharReader, store: PlateSto
         processed += 1
         now = time.time()
         h, w = frame.shape[:2]
-        drawn = []
+        drawn, candidates = [], []
         for xyxy, tid, conf in model.track(frame):
             last_seen[tid] = now
             box = clamp_box(xyxy, w, h)
@@ -166,14 +184,21 @@ def run_stream(cap: cv2.VideoCapture, model, reader: CharReader, store: PlateSto
                     top_lens[tid] = top_len
                     if voter.add(tid, text):
                         plate = text
-                        if save_plate(store, screen, plate, top_len, crop, frame, conf):
+                        if link is not None:
+                            shots[tid] = (plate, top_len, crop, frame, conf)
+                        elif save_plate(store, screen, plate, top_len, crop, frame, conf):
                             print(f"{time.strftime('%H:%M:%S')}  {format_plate(plate, top_len)}  (đã lưu)")
+            # mọi xe đang thấy: khung to nhất là xe gần nhất (xe tia laser đang chiếu); chưa đọc xong biển thì chờ
+            candidates.append(((box[2] - box[0]) * (box[3] - box[1]), tid in shots, tid))
             label = format_plate(plate, top_lens.get(tid)) if plate else "Đang đọc..."
             drawn.append((box, label, plate is not None))
+        if link is not None and (picked := link.pick(candidates, now)):
+            handle_violation(picked)
         for tid in [t for t, seen in last_seen.items() if now - seen > config.TRACK_TIMEOUT_SECONDS]:
             voter.forget(tid)
             del last_seen[tid]
             top_lens.pop(tid, None)
+            shots.pop(tid, None)
         return drawn
 
     # Camera: nhận diện ở luồng nền để hình không đứng chờ cloud (~0.3–0.6 s/khung); khung vẽ là kết quả mới nhất.
@@ -203,8 +228,11 @@ def run_stream(cap: cv2.VideoCapture, model, reader: CharReader, store: PlateSto
                     drawn, job = job.result(), None
             fps = 0.9 * fps + 0.1 / max(now - t_prev, 1e-6)
             t_prev = now
+            speed = "" if link is None else ("MẤT KẾT NỐI ARDUINO   ·   " if not link.connected else
+                     f"Tốc độ: {'--' if link.kmh is None else f'{link.kmh:.0f}'} km/h (ngưỡng {link.limit:g})   ·   ")
             canvas = screen.render(frame, drawn, fps, state="error" if now < error_until else "live",
-                                   info=(f"Camera: {camera}   ·   " if camera else "") + f"Lưu tại: {config.OUTPUT_DIR}")
+                                   info=speed + (f"Camera: {camera}   ·   " if camera else "")
+                                   + f"Lưu tại: {config.OUTPUT_DIR}")
             if not window_ready:
                 setup_window(WINDOW, canvas.shape[1], canvas.shape[0])
                 window_ready = True
@@ -217,6 +245,8 @@ def run_stream(cap: cv2.VideoCapture, model, reader: CharReader, store: PlateSto
                 path = os.path.join(config.OUTPUT_DIR, "frames", time.strftime("%Y%m%d_%H%M%S_manual.jpg"))
                 imwrite(path, frame)
                 print(f"Đã lưu {path}")
+            if key == ord("v") and link is not None:  # giả một lần vi phạm để thử khi chưa cắm phần cứng
+                link.report(link.limit + 5, time.time())
     finally:
         pool.shutdown(wait=True)  # chờ khung đang xử lý xong để không bỏ dở việc ghi CSV
 
@@ -323,6 +353,10 @@ def main() -> None:
                     help="local: models/plate.pt trên máy; roboflow: model trên cloud (cần ROBOFLOW_API_KEY)")
     ap.add_argument("--conf", type=float, default=config.CONF)
     ap.add_argument("--model", default=None, help="đường dẫn .pt (local) hoặc model id (roboflow)")
+    ap.add_argument("--serial", default=None,
+                    help="cổng COM của Arduino LCD bộ đo tốc độ (vd. COM5): chỉ lưu biển xe chạy quá --limit")
+    ap.add_argument("--baud", type=int, default=config.SERIAL_BAUD)
+    ap.add_argument("--limit", type=float, default=config.SPEED_LIMIT_KMH, help="ngưỡng tốc độ, km/h")
     args = ap.parse_args()
     config.CONF = args.conf
     is_path = args.source is not None and os.path.exists(args.source)
@@ -337,19 +371,32 @@ def main() -> None:
     if not os.path.isfile(config.CHAR_MODEL):
         raise SystemExit(f"Chưa có model đọc chữ {config.CHAR_MODEL}. Xem HUONG_DAN.md mục 8.6, hoặc tải lại dự án.")
     reader = CharReader(config.CHAR_MODEL)
+    is_images = os.path.isdir(args.source) or args.source.lower().endswith(IMAGE_EXTS)
+    if args.serial and is_images:
+        raise SystemExit("--serial cần camera hoặc video, không dùng với ảnh")
+    link = None
+    if args.serial:
+        try:  # chỉ cần pyserial khi bắn tốc độ: máy cài theo requirements cũ vẫn chạy được chế độ thường
+            from speedlink import SpeedLink
+        except ImportError:
+            raise SystemExit("Thiếu thư viện pyserial. Chạy: .venv\\Scripts\\python -m pip install pyserial")
+        link = SpeedLink(args.serial, args.baud, args.limit, config.VIOLATION_WAIT_SECONDS)
+        print(f"Đã nối Arduino ở {args.serial}: chỉ lưu biển xe chạy quá {args.limit:g} km/h (phím v: giả vi phạm)")
     try:
-        if os.path.isdir(args.source) or args.source.lower().endswith(IMAGE_EXTS):
+        if is_images:
             run_images(args.source, model, reader, store, screen)
         else:
             cap = open_source(args.source)
             try:
                 # cloud: mỗi khung đã chờ mạng nên đọc chữ mọi khung luôn
                 run_stream(cap, model, reader, store, screen, read_every=1 if args.detector == "roboflow" else 2,
-                           sync=not args.source.isdigit(), camera=camera)  # video file: xử lý mọi khung
+                           sync=not args.source.isdigit(), camera=camera, link=link)  # video file: xử lý mọi khung
             finally:
                 cap.release()
     finally:
         cv2.destroyAllWindows()
+        if link:
+            link.close()
     print(f"Kết quả lưu ở {os.path.abspath(store.csv_path)}")
 
 

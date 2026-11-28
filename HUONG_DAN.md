@@ -237,6 +237,68 @@ App chỉ chốt khi đọc ra **cùng một kết quả 3 lần**, để tránh
 
 ---
 
+## Phần 6B. *(Không bắt buộc)* Bắn tốc độ với bộ đo STM32 + TFmini Plus
+
+Phần này dùng khi nối app với thiết bị đo tốc độ (STM32 + laser TFmini Plus + Arduino + LCD 16x2), theo repo
+[LiDAR-TFmini-Plus](https://github.com/leduycuong12345/LiDAR-TFmini-Plus).
+
+**Khi nối, app hoạt động như sau:**
+- Xe chạy **quá ngưỡng** (mặc định 20 km/h): app lấy biển của xe gần camera nhất, lưu kèm tốc độ (cột `toc_do_kmh`
+  trong `plates.csv`) và gửi biển xuống LCD. LCD hiện tốc độ ở hàng 1, biển số ở hàng 2 trong 5 giây.
+- Xe **không** vượt ngưỡng: LCD chỉ hiện tốc độ, app không lưu biển nào.
+
+**Nối dây:**
+
+```
+TFmini ──► STM32 PA10                     (giữ nguyên như cũ)
+STM32 PB10 (USART3_TX) ──► Arduino D10    (giữ nguyên như cũ)
+STM32 GND ──► Arduino GND                 (bắt buộc chung GND)
+Arduino SDA/SCL (A4/A5) ──► LCD I2C       (giữ nguyên như cũ)
+Arduino cổng USB ──► laptop               ← MỚI: app đọc tốc độ và gửi biển số qua dây này
+```
+
+**Bước 1. Nạp sketch mới cho Arduino** (code STM32 giữ nguyên, không phải nạp lại)
+1. Mở Arduino IDE, chọn **File > Open**, mở `hardware\arduino_lcd_bien_so\arduino_lcd_bien_so.ino`.
+2. Cần thư viện **LiquidCrystal I2C** (Frank de Brabander), giống sketch cũ.
+3. Chọn đúng board và cổng, bấm **Upload**.
+4. **Đóng Serial Monitor** sau khi nạp xong. Một cổng COM chỉ một chương trình mở được: Serial Monitor đang mở thì
+   app báo `Không mở được cổng ...`.
+
+**Bước 2. Xem Arduino ở cổng COM nào:** trong Arduino IDE, xem ở **Tools > Port** (ví dụ `COM5`). Hoặc cứ chạy
+app với một cổng bất kỳ: nếu sai, app tự in ra danh sách cổng đang có.
+
+**Bước 3. Chạy app**
+
+```powershell
+.venv\Scripts\python app.py --serial COM5 --limit 20
+```
+
+Bản `.exe`: mở PowerShell trong thư mục `BienSo` rồi chạy `.\BienSo.exe --serial COM5 --limit 20`. Muốn bấm đúp
+cho tiện thì tạo shortcut cho `BienSo.exe`: chuột phải vào shortcut > **Properties**, ô **Target** thêm
+` --serial COM5 --limit 20` vào sau `BienSo.exe`.
+
+| Tham số | Ý nghĩa |
+|---|---|
+| `--serial COM5` | Cổng COM của Arduino. Bỏ tham số này thì app chạy như bình thường, lưu mọi biển đọc được |
+| `--limit 20` | Ngưỡng tốc độ, đơn vị km/h. Thử ở bàn khó đạt 20 km/h (khoảng 556 cm/s), nên lúc demo có thể hạ xuống, ví dụ `--limit 2` |
+| `--baud 9600` | Phải trùng `USB_BAUD` trong sketch. Mặc định 9600, thường không cần đổi |
+
+**Khi đang chạy:**
+- Thanh dưới màn hình hiện `Tốc độ: 23 km/h (ngưỡng 20)`.
+- Xe vi phạm: PowerShell in `51A-123.45  VI PHẠM 23 km/h  (đã lưu)`.
+- Có vi phạm mà trong 5 giây không đọc được biển của **xe gần nhất**: LCD hiện `Khong doc duoc`. App không lấy biển
+  của xe khác ở xa hơn, để tránh phạt nhầm.
+- **Phím `v`**: giả một lần vi phạm (ngưỡng + 5 km/h), để thử phần lưu và gửi biển khi chưa có xe chạy thật.
+- Tốc độ tính theo cả hai chiều, xe lại gần (`-`) lẫn ra xa (`+`), vì xe máy chỉ có biển sau.
+- Lúc app mở cổng, Arduino Uno/Nano tự khởi động lại, nên LCD hiện `Cho du lieu...` khoảng 2 giây. Đây là bình thường.
+- Thanh dưới hiện `Tốc độ: -- km/h` mãi, kể cả khi LCD vẫn đổi số: app chưa nhận được dòng tốc độ nào. Kiểm tra
+  đã nạp sketch **mới** chưa (sketch cũ của bạn cũng in ra `RX:` nhưng không nhận biển), và `--baud` có trùng
+  `USB_BAUD` trong sketch không.
+- Rút cáp Arduino giữa chừng: thanh dưới hiện `MẤT KẾT NỐI ARDUINO`, camera vẫn chạy nhưng không lưu biển nữa.
+  Thoát rồi chạy lại để nối lại.
+
+---
+
 ## Phần 7. Xem kết quả đã lưu
 
 Mọi kết quả nằm trong thư mục `C:\SourceCode\Yolo\output`:
@@ -248,6 +310,8 @@ Mọi kết quả nằm trong thư mục `C:\SourceCode\Yolo\output`:
 | `output\frames\` | Ảnh toàn cảnh lúc đọc được | `start output\frames` |
 
 - Cùng một biển số trong **30 giây** chỉ lưu 1 lần, nên giữ camera lâu cũng không bị lưu trùng.
+- Cột `toc_do_kmh` chỉ có số khi chạy kèm `--serial` (Phần 6B). Lần đầu chạy bản có cột này, `plates.csv` cũ được
+  đổi tên thành `plates_cu_<ngày giờ>.csv` để giữ lại, rồi app tạo `plates.csv` mới.
 - ⚠️ **Đóng Excel trước khi chạy app.** Khi Excel đang mở `plates.csv`, app không ghi được: PowerShell hiện `⚠ Không ghi được ... (đang mở bằng Excel?)` và biển đó **không được lưu** (app vẫn chạy tiếp). Đóng Excel là các biển sau lưu bình thường.
 - Muốn xóa hết kết quả cũ thì xóa thư mục `output`. App tự tạo lại ở lần chạy sau.
 

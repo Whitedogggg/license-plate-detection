@@ -157,6 +157,10 @@ Rồi chạy **một** trong các lệnh sau (thay `1` bằng số camera ở B�
 
 Cùng một biển số trong 30 giây chỉ được lưu 1 lần.
 
+**Bắn tốc độ** (nối bộ đo STM32 + TFmini Plus qua Arduino LCD): chạy
+`.venv\Scripts\python app.py --serial COM5 --limit 20`. App chỉ lưu biển xe chạy quá ngưỡng và gửi biển đó lên LCD.
+Xem HUONG_DAN.md, Phần 6B.
+
 ---
 
 ## Gặp lỗi?

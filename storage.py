@@ -9,7 +9,7 @@ import numpy as np
 
 from plate_text import format_plate
 
-FIELDS = ["ngay", "gio", "plate", "display", "conf", "crop_path", "frame_path"]
+FIELDS = ["ngay", "gio", "plate", "display", "conf", "crop_path", "frame_path", "toc_do_kmh"]  # tốc độ: chỉ khi --serial
 
 
 # cv2.imwrite/imread trên Windows không mở được đường dẫn có dấu (vd. "C:\Users\Nguyễn"): mã hoá trong bộ nhớ
@@ -49,7 +49,8 @@ class PlateStore:
             stamp = time.strftime("%Y%m%d_%H%M%S")
             os.rename(self.csv_path, os.path.join(self.out_dir, f"plates_cu_{stamp}.csv"))
 
-    def save(self, plate: str, crop, frame, conf: float, now: float | None = None, top_len: int | None = None) -> bool:
+    def save(self, plate: str, crop, frame, conf: float, now: float | None = None, top_len: int | None = None,
+             speed_kmh: float | None = None) -> bool:
         if not re.fullmatch(r"[0-9A-Z]+", plate):  # chữ biển đi vào tên file
             raise ValueError(f"Biển số không hợp lệ để lưu: {plate!r}")
         now = time.time() if now is None else now
@@ -80,6 +81,7 @@ class PlateStore:
                 "conf": f"{conf:.2f}",
                 "crop_path": crop_path,
                 "frame_path": frame_path,
+                "toc_do_kmh": "" if speed_kmh is None else f"{speed_kmh:.1f}",
             })
         self.last_saved[plate] = now
         return True

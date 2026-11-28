@@ -1,3 +1,5 @@
+import csv
+import os
 import subprocess
 import tempfile
 import time
@@ -8,6 +10,7 @@ import numpy as np
 
 from app import (CloudDetector, camera_kind, list_cameras, open_source, pick_camera, resolve_camera,
                  resolve_source, run_stream)
+from speedlink import ViolationMatcher
 from storage import PlateStore
 from ui import Screen
 
@@ -168,6 +171,62 @@ class TestRunStream(unittest.TestCase):
                 mock.patch("app.cv2.getWindowProperty", return_value=1), mock.patch("app.setup_window"):
             run_stream(FakeCam(30), model, None, PlateStore(tmp, 30), Screen("x"))
         self.assertGreater(model.calls, 1)  # vẫn nhận diện tiếp sau lỗi
+
+
+class OnePlateModel:
+    def track(self, frame):
+        return [((20, 20, 100, 50), 1, 0.9)]
+
+
+class FixedReader:
+    def read(self, crop):
+        return "51A12345", None
+
+
+class FakeLink:
+    """Như SpeedLink nhưng không mở cổng COM; dùng ViolationMatcher thật."""
+
+    def __init__(self, violation_kmh=None):
+        self.limit, self.kmh, self.sent, self.connected = 20, violation_kmh, [], True
+        self._m = ViolationMatcher(5)
+        if violation_kmh is not None:
+            self._m.violation(violation_kmh, time.time())
+
+    def pick(self, candidates, now):
+        return self._m.pick(candidates, now)
+
+    def send_plate(self, text):
+        self.sent.append(text)
+
+
+class TestSpeedMode(unittest.TestCase):
+    def run_with(self, link, tmp):
+        store = PlateStore(tmp, 30)
+        with mock.patch("app.cv2.imshow"), mock.patch("app.cv2.waitKey", return_value=-1), \
+                mock.patch("app.cv2.getWindowProperty", return_value=1), mock.patch("app.setup_window"):
+            run_stream(FakeCam(20), OnePlateModel(), FixedReader(), store, Screen("x"), sync=True, link=link)
+        if not os.path.exists(store.csv_path):
+            return []
+        with open(store.csv_path, encoding="utf-8-sig", newline="") as f:
+            return list(csv.DictReader(f))
+
+    def test_no_violation_saves_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            link = FakeLink()
+            self.assertEqual(self.run_with(link, tmp), [])
+            self.assertEqual(link.sent, [])
+
+    def test_violation_saves_plate_with_speed_and_sends_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            link = FakeLink(violation_kmh=25)
+            rows = self.run_with(link, tmp)
+            self.assertEqual([(r["plate"], r["toc_do_kmh"]) for r in rows], [("51A12345", "25.0")])
+            self.assertEqual(link.sent, ["51A-123.45"])
+
+    def test_without_link_saves_as_before(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = self.run_with(None, tmp)
+            self.assertEqual([(r["plate"], r["toc_do_kmh"]) for r in rows], [("51A12345", "")])
 
 
 if __name__ == "__main__":

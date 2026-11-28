@@ -38,6 +38,16 @@ class TestStorage(unittest.TestCase):
                 row = next(csv.DictReader(f))
             self.assertEqual((row["ngay"], row["gio"]), ("26/11/2026", "10:25:29"))
 
+    def test_speed_column(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            img = np.zeros((10, 10, 3), np.uint8)
+            s = PlateStore(tmp, 30)
+            s.save("29A00003", img, img, 0.9, now=1)
+            s.save("30A99999", img, img, 0.9, now=1, speed_kmh=23.44)
+            with open(os.path.join(tmp, "plates.csv"), encoding="utf-8-sig", newline="") as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual([r["toc_do_kmh"] for r in rows], ["", "23.4"])
+
     def test_old_header_file_is_kept_aside(self):
         with tempfile.TemporaryDirectory() as tmp:
             old = os.path.join(tmp, "plates.csv")
