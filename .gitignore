@@ -20,3 +20,6 @@ yolo26n.pt
 
 # ảnh chụp kiểm tra giao diện bằng Playwright (chỉ dùng khi review)
 .playwright-mcp/
+
+# đồ thị tri thức của graphify (tạo lại bằng /graphify)
+graphify-out/
