@@ -28,8 +28,8 @@ pre { font-family: Consolas, monospace; font-size: 9pt; background: #0f172a; col
   <div class="sub">Phát hiện và đọc biển số theo thời gian thực bằng YOLO26<br>từ camera laptop, camera điện thoại hoặc webcam USB</div>
   <div class="sub" style="margin-top:20pt"><b>BÁO CÁO: CÔNG NGHỆ – QUÁ TRÌNH XÂY DỰNG – HƯỚNG DẪN SỬ DỤNG</b></div>
   <div class="meta">
-    Phiên bản ứng dụng: <b>v1.0.3</b> (27/11/2026)<br>
-    Mã nguồn: github.com/PhamDoanTrungDuong/license-plate-detection<br>
+    Phiên bản ứng dụng: <b>v1.1.1</b> (06/12/2026)<br>
+    Mã nguồn: github.com/Whitedogggg/license-plate-detection<br>
     Người thực hiện: ......................................................<br>
     Giảng viên hướng dẫn: ......................................................
   </div>
@@ -67,8 +67,12 @@ pre { font-family: Consolas, monospace; font-size: 9pt; background: #0f172a; col
 <tr><td><b>Google Colab (GPU T4)</b></td><td>Huấn luyện 2 mô hình</td><td>Miễn phí; laptop không có GPU rời (huấn luyện CPU mất ~2 giờ cho 10 epoch).</td></tr>
 <tr><td><b>DroidCam</b></td><td>Biến điện thoại thành webcam qua cáp USB-C</td><td>Ổn định, miễn phí, Windows nhận như webcam thường.</td></tr>
 <tr><td><b>Windows Device Enumeration</b> (PowerShell)</td><td>Lấy tên + vị trí lắp đặt của từng camera</td><td>Có sẵn trên Windows 10/11, không cần thêm thư viện.</td></tr>
-<tr><td><b>PyInstaller</b></td><td>Đóng gói thành BienSo.exe</td><td>Người dùng không cần cài Python.</td></tr>
-<tr><td><b>unittest, Git, GitHub Releases</b></td><td>Kiểm thử tự động (54 test), quản lý mã nguồn, phát hành</td><td>Có sẵn trong Python / miễn phí.</td></tr>
+<tr><td><b>STM32F103 + TFmini Plus + pyserial</b></td><td>Đo tốc độ bằng laser; STM32 gửi tốc độ qua USART2 / USB-TTL (115200), app gửi biển xe vi phạm xuống để hiện lên LCD</td><td>Phần cứng của nhóm đo tốc độ; pyserial là thư viện cổng COM chuẩn của Python.</td></tr>
+<tr><td><b>SQLite</b> (có sẵn trong Python)</td><td>CSDL <span class="mono">output\bienso.db</span>: lưu mọi lượt xe kèm tốc độ, ngưỡng, kết quả vi phạm, đường dẫn ảnh</td><td>Một file, không cần cài máy chủ CSDL; đủ nhanh cho tra cứu theo biển số.</td></tr>
+<tr><td><b>openpyxl</b></td><td>Xuất <span class="mono">output\plates.xlsx</span> có định dạng: tiêu đề cố định, bộ lọc, dòng vi phạm tô đỏ, link ảnh</td><td>File CSV không giữ được định dạng; openpyxl nhẹ, không cần cài Excel.</td></tr>
+<tr><td><b>http.server</b> (có sẵn trong Python)</td><td>Trang web tra cứu vi phạm tại <span class="mono">http://localhost:8000</span>: tìm kiếm, gợi ý, lọc, xuất thông báo vi phạm A4</td><td>Không cần cài thêm framework; chỉ nghe trên máy (127.0.0.1), kiểm tra Host, mọi chữ được escape.</td></tr>
+<tr><td><b>PyInstaller</b></td><td>Đóng gói thành một file BienSo.exe (~274 MB)</td><td>Người dùng không cần cài Python.</td></tr>
+<tr><td><b>unittest, Git, GitHub Releases</b></td><td>Kiểm thử tự động (109 test), quản lý mã nguồn, phát hành</td><td>Có sẵn trong Python / miễn phí.</td></tr>
 </table>
 
 <h2>3. Kiến trúc và luồng xử lý</h2>
@@ -169,22 +173,26 @@ pre { font-family: Consolas, monospace; font-size: 9pt; background: #0f172a; col
 <tr><td><span class="mono">ui.py</span></td><td>Giao diện: thanh trạng thái, nhãn biển, thẻ biển mới nhất, lịch sử</td></tr>
 <tr><td><span class="mono">config.py</span></td><td>Thông số (ngưỡng tin cậy, kích thước ảnh, đường dẫn model…)</td></tr>
 <tr><td><span class="mono">roboflow_detector.py</span></td><td>Chế độ nhận diện trên cloud (tuỳ chọn, cần API key)</td></tr>
-<tr><td><span class="mono">tests/</span></td><td><b>54 test tự động</b> (unittest), tất cả đạt</td></tr>
+<tr><td><span class="mono">speedlink.py</span></td><td>Nối bộ đo tốc độ STM32 qua cổng COM: đọc tốc độ, chọn xe vi phạm (xe gần nhất), gửi biển lên LCD</td></tr>
+<tr><td><span class="mono">web.py</span></td><td>Trang web tra cứu vi phạm: tìm kiếm + gợi ý, thẻ số liệu, tab lọc, xuất thông báo vi phạm A4 (theo chọn / từng xe / tất cả), tải Excel</td></tr>
+<tr><td><span class="mono">demo_data.py</span></td><td>Dữ liệu mẫu 11 biển cho trang tra cứu (<span class="mono">--web --demo</span>)</td></tr>
+<tr><td><span class="mono">tests/</span></td><td><b>109 test tự động</b> (unittest), tất cả đạt</td></tr>
 <tr><td><span class="mono">BienSo.spec</span></td><td>Cấu hình đóng gói .exe bằng PyInstaller</td></tr>
 </table>
 
 <h2 class="pb">8. Hướng dẫn sử dụng chi tiết</h2>
 <h3>8.1. Yêu cầu</h3>
 <ul>
-  <li>Windows 10/11 bản 64-bit, ổ đĩa trống khoảng 1,5 GB. Không cần Internet, không cần cài Python.</li>
+  <li>Windows 10/11 bản 64-bit, ổ đĩa trống khoảng 2 GB. Không cần Internet, không cần cài Python.</li>
   <li>Ít nhất một camera: camera laptop, <b>hoặc</b> webcam USB, <b>hoặc</b> điện thoại + cáp USB-C (cần cài DroidCam).</li>
+  <li>(Chỉ khi bắn tốc độ) bộ đo STM32 + TFmini Plus + LCD, nối máy tính qua dây USB-TTL.</li>
 </ul>
 <h3>8.2. Cài đặt</h3>
 <ol>
-  <li>Vào <b>github.com/PhamDoanTrungDuong/license-plate-detection/releases/latest</b>, tải <span class="mono">BienSo-v1.0.3-windows.zip</span> (~320 MB).</li>
+  <li>Vào <b>github.com/Whitedogggg/license-plate-detection/releases/latest</b>, tải <span class="mono">BienSo-v1.1.1-windows.zip</span> (~280 MB).</li>
   <li>Chuột phải file zip → <b>Extract All</b> (giải nén). Không chạy thẳng trong file zip.</li>
-  <li>Trong thư mục giải nén có <span class="mono">BienSo.exe</span>, <span class="mono">_internal</span>, <span class="mono">samples</span>, <span class="mono">DOC_TRUOC.txt</span>. Giữ nguyên <span class="mono">_internal</span> cạnh file exe.</li>
-  <li>Lần đầu mở, nếu Windows báo "Windows protected your PC": bấm <b>More info → Run anyway</b>.</li>
+  <li>Thư mục giải nén có: <span class="mono">BienSo.exe</span> (một file duy nhất), <span class="mono">BAN_TOC_DO.bat</span>, <span class="mono">TRA_CUU_VI_PHAM.bat</span>, <span class="mono">TRA_CUU_THU_DU_LIEU_MAU.bat</span>, <span class="mono">samples</span>, <span class="mono">DOC_TRUOC.txt</span>.</li>
+  <li>Mỗi lần mở, app tự giải nén thư viện ra thư mục tạm nên mất khoảng 10–60 giây mới hiện cửa sổ. Lần đầu, nếu Windows báo "Windows protected your PC": bấm <b>More info → Run anyway</b>.</li>
 </ol>
 <h3>8.3. Thử nhanh bằng ảnh mẫu (chưa cần camera)</h3>
 <p>Mở <b>cmd</b> trong thư mục app (gõ <span class="mono">cmd</span> vào thanh địa chỉ của File Explorer), chạy:</p>
@@ -194,60 +202,81 @@ pre { font-family: Consolas, monospace; font-size: 9pt; background: #0f172a; col
 <ul>
   <li><b>Camera laptop:</b> không cần làm gì.</li>
   <li><b>Webcam USB rời:</b> cắm vào cổng USB, đợi vài giây cho Windows nhận (không cần driver). Gắn cố định, hướng thẳng vào chỗ xe dừng.</li>
-  <li><b>Điện thoại:</b> cài <b>DroidCam</b> trên điện thoại và <b>DroidCam Client</b> trên máy tính (dev47apps.com). Android: bật <i>Gỡ lỗi USB</i> (Cài đặt → Thông tin điện thoại → bấm 7 lần vào "Số hiệu bản tạo" → Tuỳ chọn nhà phát triển → Gỡ lỗi USB). Cắm cáp, mở DroidCam trên điện thoại, trên máy tính chọn <b>USB → Start</b>, đợi thấy hình.</li>
+  <li><b>Điện thoại:</b> cài <b>DroidCam</b> trên điện thoại và <b>DroidCam Client</b> trên máy tính (dev47apps.com). Android: bật <i>Gỡ lỗi USB</i>. Cắm cáp, mở DroidCam trên điện thoại, trên máy tính chọn <b>USB → Start</b>, đợi thấy hình.</li>
 </ul>
 <h3>8.5. Chạy ứng dụng và chọn camera</h3>
-<p>Bấm đúp <span class="mono">BienSo.exe</span>. App liệt kê camera kèm tên và loại:</p>
+<p>Bấm đúp <span class="mono">BienSo.exe</span>. App liệt kê camera kèm tên và loại; gõ số camera rồi Enter (chỉ nhấn Enter: tự ưu tiên <b>webcam rời → điện thoại → camera laptop</b>).</p>
 <pre>Tìm thấy camera:
    0: DroidCam Video  (điện thoại)
-   1: Integrated Camera  (camera laptop)
-   2: USB2.0 HD UVC WebCam  (camera rời (USB))
-Gõ số camera rồi Enter (chỉ Enter = 2):</pre>
-<p>Gõ số camera rồi Enter. Chỉ nhấn Enter: tự ưu tiên <b>webcam rời → điện thoại → camera laptop</b>. Số thứ tự có thể đổi giữa các lần cắm, nên luôn nhìn tên.</p>
-<h3>8.6. Đọc giao diện</h3>
+   1: Integrated Camera  (camera laptop)</pre>
+<h3>8.6. Đọc giao diện cửa sổ camera</h3>
 <table>
 <tr><th style="width:30%">Thành phần</th><th>Ý nghĩa</th></tr>
 <tr><td>Thanh trên cùng</td><td><b>● TRỰC TIẾP</b> (xanh) / <b>● LỖI NHẬN DIỆN</b> (đỏ) / <b>● CHẾ ĐỘ ẢNH</b>; model; FPS; số biển đã lưu; đồng hồ</td></tr>
 <tr><td>Khung <b>vàng</b> "Đang đọc..."</td><td>Đã thấy biển, đang đọc chữ</td></tr>
-<tr><td>Khung <b>xanh lá</b> có biển số</td><td>Đã đọc xong (3 lần giống nhau) và <b>đã lưu</b></td></tr>
-<tr><td>Cột phải "Biển số mới nhất"</td><td>Ảnh biển, biển số, giờ, thanh độ tin cậy; nhãn <b>MỚI</b> trong 5 giây; nhãn <b>Kiểm tra lại</b> khi độ tin cậy dưới 60%</td></tr>
-<tr><td>Lịch sử</td><td>4 biển lưu trước đó</td></tr>
-<tr><td>Dòng dưới</td><td>Phím tắt, tên camera đang dùng, nơi lưu kết quả</td></tr>
+<tr><td>Khung <b>xanh lá</b> có biển số</td><td>Đã đọc xong (3 lần giống nhau)</td></tr>
+<tr><td>Cột phải "Biển số mới nhất"</td><td>Ảnh biển, biển số, giờ, độ tin cậy. Khi bắn tốc độ có thêm tốc độ: <b>viền đỏ + nhãn VI PHẠM</b> cho xe quá tốc độ, <b>viền xanh + nhãn ĐÚNG TỐC ĐỘ</b> cho xe không vi phạm</td></tr>
+<tr><td>Dòng dưới</td><td>Phím tắt, tên camera, nơi lưu; khi bắn tốc độ có ô tốc độ ở góc phải (xanh: dưới ngưỡng, đỏ "VƯỢT": quá ngưỡng)</td></tr>
 </table>
-<p><b>Cách cầm/đặt camera:</b> biển nằm thẳng, đủ sáng, giữ yên 2–3 giây, khoảng cách theo bảng mục 6.3. <b>Phím:</b> <span class="mono">q</span>/<span class="mono">Esc</span> thoát (app tắt hẳn), <span class="mono">s</span> chụp lưu khung hình đang thấy.</p>
-<h3>8.7. Kết quả lưu ở đâu</h3>
+<p><b>Phím:</b> <span class="mono">q</span>/<span class="mono">Esc</span> thoát, <span class="mono">s</span> chụp lưu khung hình, <span class="mono">v</span> giả một lần vi phạm (khi bắn tốc độ, để thử).</p>
+<h3>8.7. Bắn tốc độ (nối bộ đo STM32 + TFmini Plus)</h3>
+<ol>
+  <li>Nối dây: TFmini → STM32 PA10; STM32 USART2 (PA2/PA3) → USB-TTL → máy tính; STM32 I2C2 (PB10/PB11) → LCD 16x2.</li>
+  <li>Xem cổng COM của USB-TTL trong <b>Device Manager → Ports (COM &amp; LPT)</b>, ví dụ <span class="mono">COM5</span>. Đóng PuTTY/Serial Monitor nếu đang mở cổng đó.</li>
+  <li>Chuột phải <span class="mono">BAN_TOC_DO.bat</span> → Edit, sửa <span class="mono">COM5</span> và ngưỡng (km/h; demo trên bàn nên để 2), lưu lại, rồi bấm đúp file đó.</li>
+</ol>
+<p>App lưu <b>mọi xe</b> đọc được biển kèm tốc độ. Xe quá ngưỡng: lưu là <b>VI PHẠM</b> và gửi xuống STM32 dòng <span class="mono">51A-123.45,XeViPham,v:26.4 km/h</span> để hiện lên LCD. Xe không vi phạm được lưu khi rời khỏi hình. Lệnh tương đương: <span class="mono">BienSo.exe --serial COM5 --limit 20</span>.</p>
+<h3>8.8. Trang web tra cứu vi phạm</h3>
+<p>Bấm đúp <span class="mono">TRA_CUU_VI_PHAM.bat</span> (dữ liệu thật) hoặc <span class="mono">TRA_CUU_THU_DU_LIEU_MAU.bat</span> (11 biển mẫu, nhãn <b>DỮ LIỆU MẪU</b>). Trình duyệt tự mở <span class="mono">http://localhost:8000</span>. <b>Để nguyên cửa sổ đen trong lúc dùng web</b>: đó là máy chủ của trang, đóng nó là trang tắt.</p>
+<table>
+<tr><th style="width:30%">Chức năng</th><th>Cách dùng</th></tr>
+<tr><td>Tra cứu</td><td>Gõ biển số (có hay không có dấu "-", "." đều được, hoặc một phần như <span class="mono">51F</span>); đang gõ có gợi ý; hàng "Biển gần đây" bấm là tra; phím <span class="mono">/</span> để tìm nhanh</td></tr>
+<tr><td>Trang chủ</td><td>4 thẻ số liệu (tổng lượt xe, số vi phạm, vi phạm hôm nay, tốc độ cao nhất) và danh sách vi phạm gần đây</td></tr>
+<tr><td>Kết quả</td><td>Biển số, số lượt đi qua, số lần vi phạm, tốc độ cao nhất; bảng lịch sử có ảnh toàn cảnh + ảnh biển, giờ, tốc độ, ngưỡng, kết quả; tab lọc <b>Tất cả / Vi phạm / Không vi phạm</b></td></tr>
+<tr><td>Không tìm thấy</td><td>Trang giữ nguyên, chỉ hiện thông báo kèm các biển gần giống để bấm</td></tr>
+<tr><td>Xuất thông báo vi phạm</td><td>Từng lượt: <b>Xem văn bản</b>; theo chọn: tích ô đầu dòng (hoặc "Chọn tất cả vi phạm") → <b>Xuất văn bản đã chọn</b>; tất cả: <b>Xuất tất cả vi phạm</b>; từng xe: nút biển số đỏ ở dòng "Xuất từng xe". Mỗi văn bản một trang A4, bấm <b>In / Lưu PDF</b>. Văn bản ghi rõ là mô phỏng phục vụ đồ án, không ghi mức phạt</td></tr>
+<tr><td>Tải Excel</td><td>Nút góc trên phải: bảng mọi lượt xe, dòng vi phạm tô đỏ</td></tr>
+</table>
+<p>Biển mẫu để thử: <span class="mono">51A-572.76</span>, <span class="mono">30E-502.07</span> (có vi phạm), <span class="mono">29A-871.80</span> (không vi phạm), <span class="mono">30E</span> (nhiều xe), <span class="mono">99Z-999.99</span> (không có).</p>
+<h3>8.9. Kết quả lưu ở đâu</h3>
 <table>
 <tr><th style="width:30%">Đường dẫn (cạnh BienSo.exe)</th><th>Nội dung</th></tr>
-<tr><td><span class="mono">output\plates.csv</span></td><td>Ngày, giờ, biển số, dạng hiển thị, độ tin cậy, đường dẫn ảnh. Mở bằng Excel.</td></tr>
-<tr><td><span class="mono">output\crops\</span></td><td>Ảnh cắt riêng từng biển</td></tr>
-<tr><td><span class="mono">output\frames\</span></td><td>Ảnh toàn cảnh lúc đọc được</td></tr>
+<tr><td><span class="mono">output\plates.xlsx</span></td><td>Bảng Excel dễ đọc: tiêu đề cố định, bộ lọc, dòng vi phạm tô đỏ, cột tốc độ / ngưỡng / kết quả, link mở ảnh</td></tr>
+<tr><td><span class="mono">output\bienso.db</span></td><td>CSDL SQLite, nguồn dữ liệu của trang web tra cứu</td></tr>
+<tr><td><span class="mono">output\plates.csv</span></td><td>Danh sách dạng chữ thô (giữ cho tương thích bản cũ)</td></tr>
+<tr><td><span class="mono">output\crops\</span>, <span class="mono">output\frames\</span></td><td>Ảnh cắt biển số và ảnh toàn cảnh</td></tr>
+<tr><td><span class="mono">output_demo\</span></td><td>Dữ liệu mẫu của chế độ thử (không lẫn với dữ liệu thật)</td></tr>
 </table>
-<p>Cùng một biển trong 30 giây chỉ lưu 1 lần. Nên đóng Excel trước khi chạy app (Excel đang mở file thì app báo và bỏ qua lần lưu đó, không bị tắt).</p>
-<h3>8.8. Lệnh nâng cao</h3>
-<pre>BienSo.exe --source usb            webcam rời (theo một phần tên camera)
-BienSo.exe --source droid          điện thoại qua DroidCam
-BienSo.exe --source integrated     camera laptop
-BienSo.exe --source D:\anh\xe.jpg  nhận diện 1 ảnh
-BienSo.exe --source D:\anh         nhận diện cả thư mục ảnh
-BienSo.exe --source D:\video.mp4   nhận diện file video
-BienSo.exe --conf 0.3              hạ ngưỡng tin cậy (mặc định 0.4)</pre>
-<h3>8.9. Xử lý lỗi thường gặp</h3>
+<p>Cùng một biển trong 30 giây chỉ lưu 1 lần (lượt vi phạm và không vi phạm tính riêng).</p>
+<h3>8.10. Lệnh nâng cao</h3>
+<pre>BienSo.exe --source usb                  webcam rời (theo một phần tên camera)
+BienSo.exe --source droid                điện thoại qua DroidCam
+BienSo.exe --source D:\anh               nhận diện cả thư mục ảnh
+BienSo.exe --source D:\video.mp4         nhận diện file video
+BienSo.exe --serial COM5 --limit 20      bắn tốc độ (cổng COM, ngưỡng km/h)
+BienSo.exe --web                         trang web tra cứu vi phạm
+BienSo.exe --web --demo                  trang tra cứu với dữ liệu mẫu
+BienSo.exe --conf 0.3                    hạ ngưỡng tin cậy (mặc định 0.4)</pre>
+<h3>8.11. Xử lý lỗi thường gặp</h3>
 <table>
 <tr><th style="width:36%">Hiện tượng</th><th>Cách xử lý</th></tr>
-<tr><td>Hình camera toàn màu xanh lá</td><td>DroidCam chưa truyền: trong DroidCam Client chọn File → Exit, mở lại, Start; vẫn bị thì khởi động lại máy.</td></tr>
-<tr><td>"Không tìm thấy camera nào"</td><td>Chưa cắm webcam / chưa bấm Start trong DroidCam Client.</td></tr>
-<tr><td>"Không mở được camera …"</td><td>Đóng các app đang dùng camera (Zoom, Teams, Camera).</td></tr>
-<tr><td>Phần mềm diệt virus chặn BienSo.exe</td><td>Thêm thư mục app vào danh sách ngoại lệ (app đóng gói bằng PyInstaller hay bị nhận nhầm).</td></tr>
-<tr><td>Khung vàng mãi, không ra chữ</td><td>Lại gần hơn, giữ thẳng, đủ sáng, tránh loá.</td></tr>
-<tr><td>Đọc sai 1–2 ký tự</td><td>Giữ camera lâu và thẳng hơn để app bỏ phiếu nhiều lần.</td></tr>
+<tr><td>Hình camera toàn màu xanh lá</td><td>DroidCam chưa truyền: trong DroidCam Client chọn File → Exit, mở lại, Start.</td></tr>
+<tr><td>"Không tìm thấy camera nào" / "Không mở được camera …"</td><td>Chưa cắm webcam / chưa Start DroidCam; đóng các app đang dùng camera (Zoom, Teams).</td></tr>
+<tr><td>Trình duyệt báo "This site can't be reached" ở localhost:8000</td><td>Cửa sổ đen của trang tra cứu đã bị đóng hoặc chưa mở: bấm đúp lại file .bat, để nguyên cửa sổ đó, tải lại trang.</td></tr>
+<tr><td>"Không mở được cổng 8000"</td><td>Trang tra cứu đã mở ở cửa sổ khác: vào thẳng http://localhost:8000.</td></tr>
+<tr><td>"Không mở được cổng COM5"</td><td>Sai cổng (app in danh sách cổng đang có) hoặc PuTTY/Serial Monitor đang mở cổng đó.</td></tr>
+<tr><td>"MẤT KẾT NỐI STM32" / tốc độ "-- km/h" mãi</td><td>Dây USB-TTL lỏng hoặc sai cổng/baud (mặc định 115200): cắm lại, chạy lại.</td></tr>
+<tr><td>Phần mềm diệt virus chặn BienSo.exe</td><td>Thêm thư mục app vào danh sách ngoại lệ.</td></tr>
+<tr><td>Khung vàng mãi / đọc sai 1–2 ký tự</td><td>Lại gần hơn, giữ thẳng, đủ sáng, giữ yên lâu hơn để app bỏ phiếu nhiều lần.</td></tr>
 </table>
-<h3>8.10. Chạy từ mã nguồn (dành cho người phát triển)</h3>
-<pre>git clone https://github.com/PhamDoanTrungDuong/license-plate-detection.git
+<h3>8.12. Chạy từ mã nguồn (dành cho người phát triển)</h3>
+<pre>git clone https://github.com/Whitedogggg/license-plate-detection.git
 cd license-plate-detection
 py -3.12 -m venv .venv
 .venv\Scripts\pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 .venv\Scripts\python app.py                          # chạy app
-.venv\Scripts\python -m unittest discover -s tests   # chạy 54 test
+.venv\Scripts\python app.py --web --demo             # trang tra cứu với dữ liệu mẫu
+.venv\Scripts\python -m unittest discover -s tests   # chạy 109 test
 .venv\Scripts\pyinstaller BienSo.spec --noconfirm    # đóng gói .exe</pre>
 
 <h2 class="pb">9. Hạn chế và hướng phát triển</h2>

@@ -1,13 +1,17 @@
 # Nhận diện biển số xe Việt Nam (YOLO26)
 
-Cầm điện thoại hướng vào xe. Laptop hiện hình từ camera, **khoanh khung quanh biển số**, ghi chữ biển số lên khung và **lưu vào máy** (file Excel + ảnh).
+Cầm điện thoại hướng vào xe. Laptop hiện hình từ camera, **khoanh khung quanh biển số**, ghi chữ biển số lên khung và **lưu vào máy** (file Excel + ảnh + CSDL SQLite).
+
+Nối thêm bộ đo tốc độ **STM32 + laser TFmini Plus** thì app biết xe nào **chạy quá tốc độ** (viền đỏ, gửi biển số lên LCD), và có **trang web tra cứu vi phạm** theo biển số: xem ngày giờ, tốc độ, ảnh chụp, xuất thông báo vi phạm (in / lưu PDF).
 
 ## Dùng ngay, không cần cài Python
 
 1. Vào trang **[Releases](https://github.com/Whitedogggg/license-plate-detection/releases/latest)** và tải file `BienSo-...-windows.zip` ở mục **Assets** (~280 MB).
 2. **Giải nén** (chuột phải → *Extract All*). Không chạy thẳng trong file zip.
 3. Mở **`DOC_TRUOC.txt`** trong thư mục vừa giải nén, làm theo các bước, rồi bấm đúp vào **`BienSo.exe`**.
-   Bắn tốc độ: bấm đúp **`BAN_TOC_DO.bat`** (sửa cổng COM trong file trước). Tra cứu vi phạm: bấm đúp **`TRA_CUU_VI_PHAM.bat`**.
+   - Bắn tốc độ: bấm đúp **`BAN_TOC_DO.bat`** (sửa cổng COM trong file trước).
+   - Tra cứu vi phạm: bấm đúp **`TRA_CUU_VI_PHAM.bat`**; thử ngay với 11 biển mẫu: **`TRA_CUU_THU_DU_LIEU_MAU.bat`**.
+     Để nguyên cửa sổ đen trong lúc dùng web (đóng nó là trang tắt).
 
 | Cần | Ghi chú |
 |---|---|
@@ -175,6 +179,9 @@ Cùng một biển số trong 30 giây chỉ được lưu 1 lần.
 | Khung vàng mãi, không ra chữ | Đưa camera lại gần hơn, đủ sáng, giữ yên, biển số không bị nghiêng nhiều |
 | Đọc sai chữ | Đưa camera gần hơn, giữ thẳng, đủ sáng; giữ lâu hơn để app bỏ phiếu nhiều lần. Biển rơ-moóc có chữ R chưa đọc được |
 | Hình giật | Cách A chậm do phải gửi lên cloud, chuyển sang Cách B. Cách B vẫn giật thì mở `config.py`, đổi `IMGSZ = 640` thành `IMGSZ = 480` |
+| Trình duyệt báo `This site can't be reached` ở `localhost:8000` | Trang tra cứu chưa chạy hoặc cửa sổ của nó đã bị đóng: chạy lại `app.py --web`, để nguyên cửa sổ đó |
+| `Không mở được cổng COM5` | Sai cổng (app in ra danh sách cổng) hoặc PuTTY / Serial Monitor đang mở cổng đó |
+| Thêm lỗi khác | Xem [HUONG_DAN.md, Phần 9](HUONG_DAN.md) |
 
 ---
 
@@ -185,7 +192,7 @@ Cùng một biển số trong 30 giây chỉ được lưu 1 lần.
 .venv\Scripts\pip install pyinstaller
 .venv\Scripts\pyinstaller BienSo.spec --noconfirm
 ```
-Kết quả là thư mục `dist\BienSo\`, gồm **một file** `BienSo.exe` (kiểu onefile), `DOC_TRUOC.txt`, 2 file `.bat` (bắn tốc độ, tra cứu vi phạm, lấy từ `phat_hanh\`) và ảnh mẫu. Nén cả thư mục này thành `.zip` rồi gửi đi; người nhận giải nén ra rồi chạy `BienSo.exe`, không cần cài Python. Kiểu onefile gọn nhưng mỗi lần mở chậm hơn kiểu thư mục khoảng 30–60 giây (phải giải nén PyTorch).
+Kết quả là thư mục `dist\BienSo\`, gồm **một file** `BienSo.exe` (kiểu onefile, ~274 MB), `DOC_TRUOC.txt`, 3 file `.bat` (bắn tốc độ, tra cứu vi phạm, tra cứu dữ liệu mẫu, lấy từ `phat_hanh\`) và ảnh mẫu. Nén cả thư mục này thành `.zip` rồi gửi đi; người nhận giải nén ra rồi chạy `BienSo.exe`, không cần cài Python. Kiểu onefile gọn nhưng mỗi lần mở chậm hơn kiểu thư mục khoảng 30–60 giây (phải giải nén PyTorch).
 - Model tìm biển (`models\plate.pt`) và model đọc chữ (`models\chars.pt`) được đóng gói sẵn, nên chạy được khi không có mạng.
 - Bản `.exe` **không có chế độ cloud** (`--detector roboflow`), vì người nhận không có API key Roboflow.
 - Kết quả ghi vào `output\` ngay cạnh `BienSo.exe`.
@@ -195,7 +202,7 @@ Kết quả là thư mục `dist\BienSo\`, gồm **một file** `BienSo.exe` (ki
 .venv\Scripts\python -m unittest discover -s tests -v
 ```
 
-**Cấu hình** nằm trong `config.py`: ngưỡng tin cậy `CONF`, kích thước ảnh `IMGSZ`, số lần bỏ phiếu `VOTES_TO_CONFIRM`, thời gian chống trùng `DEDUPE_SECONDS`, model id Roboflow `ROBOFLOW_MODEL`.
+**Cấu hình** nằm trong `config.py`: ngưỡng tin cậy `CONF`, kích thước ảnh `IMGSZ`, số lần bỏ phiếu `VOTES_TO_CONFIRM`, thời gian chống trùng `DEDUPE_SECONDS`, model id Roboflow `ROBOFLOW_MODEL`, ngưỡng tốc độ `SPEED_LIMIT_KMH`, baud cổng COM `SERIAL_BAUD`, địa điểm in trên văn bản `LOCATION`, cổng web `WEB_PORT`.
 
 **Các file:**
 
@@ -206,8 +213,11 @@ Kết quả là thư mục `dist\BienSo\`, gồm **một file** `BienSo.exe` (ki
 | `ui.py` | Vẽ giao diện: thanh trạng thái, khung + nhãn biển số, cột "Biển số vừa đọc" |
 | `ocr.py` | Cắt biển số, đọc từng ký tự bằng `chars.pt`, tự xoay biển nghiêng, đảo màu biển xanh |
 | `plate_text.py` | Sửa lỗi đọc nhầm (số 0 đọc thành chữ O, chữ A đọc thành số 4...), kiểm tra đúng định dạng biển VN, bỏ phiếu |
-| `storage.py` | Lưu ảnh, ghi `plates.csv`, CSDL SQLite `bienso.db` và `plates.xlsx` |
-| `web.py` | Trang web tra cứu vi phạm (`--web`) |
+| `storage.py` | Lưu ảnh, ghi `plates.csv`, CSDL SQLite `bienso.db` và `plates.xlsx`; các hàm đọc cho web |
+| `speedlink.py` | Nối bộ đo tốc độ STM32 qua cổng COM (`--serial`): đọc tốc độ, chọn xe vi phạm, gửi biển lên LCD |
+| `web.py` | Trang web tra cứu vi phạm (`--web`): tìm kiếm, gợi ý, lọc, xuất thông báo vi phạm A4, tải Excel |
+| `demo_data.py` | Dữ liệu mẫu 11 biển cho trang tra cứu (`--web --demo`, thư mục `output_demo/`) |
+| `phat_hanh/*.bat` | File bấm đúp đi kèm bản `.exe` (bắn tốc độ, tra cứu, tra cứu dữ liệu mẫu) |
 | `train/train_plate.py` | Huấn luyện model ngoài Colab (giống Ô 3 ở Bước 3B) |
 | `datasets/` | Bộ ảnh biển số đã tải sẵn (225 MB) |
 

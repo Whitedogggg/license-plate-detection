@@ -20,7 +20,7 @@ th { background: #e2e8f0; }
 </style></head><body>
 
 <h1>BỘ CÂU HỎI CHUẨN BỊ PHẢN BIỆN</h1>
-<div class="sub">Đề tài: Ứng dụng nhận diện biển số xe Việt Nam bằng YOLO26 (v1.0.3) · Gợi ý trả lời dựa trên số đo thật của dự án<br>
+<div class="sub">Đề tài: Ứng dụng nhận diện biển số xe, bắn tốc độ và tra cứu vi phạm (v1.1.1) · Gợi ý trả lời dựa trên số đo thật của dự án<br>
 Viền <b style="color:#22c55e">xanh</b> = câu thường gặp · Viền <b style="color:#ef4444">đỏ</b> = câu khó, hội đồng hay "bắt bẻ"</div>
 
 <div class="box"><b>5 con số cần thuộc lòng:</b>
@@ -29,9 +29,9 @@ mAP50 tìm biển <b>0,974</b> (169 ảnh test) · mAP50 đọc ký tự <b>0,98
 
 <h2>A. Tổng quan và mục tiêu</h2>
 <div class="q"><div class="t">1. Đề tài giải quyết bài toán gì? Ai sẽ dùng?</div>
-<div class="a">Tự động đọc và ghi lại biển số xe từ camera, thay cho việc ghi tay ở bãi giữ xe, cổng cơ quan, khu dân cư. Người dùng chỉ cần một laptop và camera (laptop, điện thoại hoặc webcam USB), không cần máy chủ, không cần Internet.</div></div>
+<div class="a">Tự động đọc biển số xe từ camera, kết hợp đo tốc độ qua cảm biến laser (STM32 + TFmini Plus), lưu trữ và cho phép tra cứu + xuất thông báo vi phạm qua web nội bộ. Người dùng chỉ cần laptop và camera (laptop, điện thoại hoặc webcam USB), không cần máy chủ, không cần Internet.</div></div>
 <div class="q"><div class="t">2. Kết quả cuối cùng của đề tài là gì?</div>
-<div class="a">Một ứng dụng Windows (<span class="mono">BienSo.exe</span>) phát hành trên GitHub: khoanh biển, đọc chữ, lưu CSV + ảnh; 2 mô hình YOLO26 tự huấn luyện; mã nguồn có 54 test tự động; tài liệu hướng dẫn.</div></div>
+<div class="a">Một ứng dụng Windows đóng gói gọn thành một file duy nhất (<span class="mono">BienSo.exe</span>, ~274 MB) phát hành trên GitHub: nhận diện biển số thời gian thực, ghép đo tốc độ qua cổng COM, lưu SQLite + Excel + CSV + ảnh, trang web tra cứu vi phạm (<span class="mono">http://localhost:8000</span>) kèm dữ liệu mẫu; 2 mô hình YOLO26 tự huấn luyện; mã nguồn có 109 test tự động; tài liệu hướng dẫn và báo cáo.</div></div>
 <div class="q"><div class="t">3. Điểm mới / đóng góp của đề tài so với làm theo hướng dẫn trên mạng?</div>
 <div class="a">(1) Dùng YOLO26 cho cả 2 bước (tìm biển và đọc ký tự) thay vì OCR chung; (2) xử lý đặc thù biển VN: biển 2 dòng, seri 2 chữ, quy tắc vị trí số/chữ; (3) xoay thẳng biển nghiêng, đảo màu biển xanh; (4) hai luồng để chạy mượt trên CPU; (5) đóng gói chạy offline, chọn được 3 loại camera; (6) mọi cải tiến đều có số đo trước/sau.</div></div>
 
@@ -96,19 +96,19 @@ mAP50 tìm biển <b>0,974</b> (169 ảnh test) · mAP50 đọc ký tự <b>0,98
 <div class="q"><div class="t">27. Làm sao hình camera mượt khi nhận diện chậm?</div>
 <div class="a">Tách hai luồng: luồng hiển thị đọc camera và vẽ liên tục; luồng nền nhận diện trên khung mới nhất. Bản đầu chạy tuần tự chỉ 0,7 hình/giây, sau khi tách đạt ~20 hình/giây.</div></div>
 <div class="q"><div class="t">28. Đóng gói .exe gặp khó khăn gì?</div>
-<div class="a">Thiếu thư viện C của torchvision (lỗi "torchvision::nms does not exist"); thiếu VCRUNTIME140_THREADS.dll trên máy chưa cài Visual C++ mới; OpenCV không ghi được ảnh vào thư mục có dấu tiếng Việt; app chạy ngầm sau khi thoát. Tất cả đã sửa và kiểm tra trên bản .exe thật.</div></div>
+<div class="a">Thiếu thư viện C của torchvision (lỗi "torchvision::nms does not exist"); thiếu VCRUNTIME140_THREADS.dll trên máy chưa cài Visual C++ mới; OpenCV không ghi được ảnh vào thư mục có dấu tiếng Việt; app chạy ngầm sau khi thoát; lỗi bảng mã tiếng Việt khi đầu ra chuyển hướng ra file. Sau đó chuyển sang đóng gói một file và loại bỏ gói thừa <span class="mono">polars</span> (~49 MB), giúp bản .exe giảm còn ~274 MB.</div></div>
 <div class="q"><div class="t">29. Nhiều camera thì chọn thế nào? Sao không chọn theo số?</div>
 <div class="a">Đo được số thứ tự camera đổi giữa các lần cắm (lúc 0 là camera laptop, lúc 0 là DroidCam). App lấy tên camera từ Windows, dùng vị trí lắp đặt để phân biệt camera laptop với webcam rời, cho chọn theo tên (<span class="mono">--source usb</span>).</div></div>
 <div class="q"><div class="t">30. Dữ liệu được lưu ở đâu, định dạng gì?</div>
-<div class="a">Thư mục <span class="mono">output</span> cạnh file exe: <span class="mono">plates.csv</span> (ngày, giờ, biển số, độ tin cậy, đường dẫn ảnh — mở bằng Excel), ảnh cắt biển và ảnh toàn cảnh. Cùng biển trong 30 giây chỉ lưu 1 lần.</div></div>
+<div class="a">Thư mục <span class="mono">output</span> cạnh file exe: <span class="mono">bienso.db</span> (SQLite — nguồn chính cho web tra cứu), <span class="mono">plates.xlsx</span> (Excel có định dạng, tô đỏ dòng vi phạm, có link ảnh), <span class="mono">plates.csv</span> (giữ tương thích bản cũ), cùng ảnh cắt biển (<span class="mono">crops/</span>) và ảnh toàn cảnh (<span class="mono">frames/</span>). Cùng biển trong 30 giây chỉ lưu 1 lần (lượt vi phạm và không vi phạm tính riêng).</div></div>
 <div class="q"><div class="t">31. Kiểm thử phần mềm thế nào?</div>
-<div class="a">54 test tự động (unittest) cho các phần dễ sai: chuẩn hoá, kiểm tra định dạng, ghép dòng, góc nghiêng, đảo màu, lưu file (kể cả thư mục tiếng Việt, Excel đang mở), chọn camera, mất mạng giữa chừng. Mỗi lỗi tìm thấy đều được viết test trước rồi mới sửa.</div></div>
+<div class="a">109 test tự động (<span class="mono">unittest</span>) cho các phần dễ sai: chuẩn hoá, kiểm tra định dạng, ghép dòng, góc nghiêng, đảo màu, lưu SQLite/Excel/CSV (kể cả thư mục tiếng Việt, Excel/DB đang bị khoá), chọn camera, ghép tốc độ <span class="mono">ViolationMatcher</span>, đọc cổng COM bị cắt nửa dòng, web tra cứu (tìm kiếm, gợi ý, xuất văn bản, bảo mật Host và đường dẫn ảnh). Ngoài ra đã kiểm tra giao diện web bằng Playwright trên cả desktop và mobile.</div></div>
 
 <h2>G. Hạn chế, mở rộng, pháp lý</h2>
 <div class="q"><div class="t">32. Hạn chế lớn nhất hiện nay?</div>
-<div class="a">(1) Chưa đọc biển chữ R và biển quân đội; (2) biển màu ở xa dễ bỏ sót; (3) biển nghiêng nhiều (15–25°) còn sai; (4) độ chính xác đọc chữ mới đo trên tập nhỏ; (5) webcam rời chưa thử thiết bị thật; (6) chỉ chạy Windows, 1 camera.</div></div>
+<div class="a">(1) Chưa đọc biển chữ R và biển quân đội; (2) biển màu ở xa dễ bỏ sót; (3) biển nghiêng nhiều (15–25°) còn sai; (4) độ chính xác đọc chữ mới đo trên tập nhỏ; (5) webcam rời và phần cứng STM32 + TFmini Plus thật ở chế độ <span class="mono">--serial</span> chưa được chạy thử trực tiếp với camera thật trong điều kiện ngoài trời; (6) chỉ chạy Windows, 1 camera mỗi lần.</div></div>
 <div class="q"><div class="t">33. Nếu có thêm thời gian, em sẽ làm gì?</div>
-<div class="a">Bổ sung dữ liệu biển màu và chữ R rồi huấn luyện lại; nắn phối cảnh 4 góc cho biển nghiêng; tập test có đáp án lớn hơn; hỗ trợ nhiều camera, cơ sở dữ liệu, tra cứu và cảnh báo biển trong danh sách.</div></div>
+<div class="a">Thử nghiệm đồng bộ ngoài trời với STM32 + TFmini Plus và webcam rời; bổ sung dữ liệu biển màu và chữ R rồi huấn luyện lại; nắn phối cảnh 4 góc cho biển nghiêng; tập test có đáp án lớn hơn; hỗ trợ nhiều camera cùng lúc và đồng bộ dữ liệu lên máy chủ tập trung nếu triển khai nhiều điểm đo.</div></div>
 <div class="q"><div class="t">34. So với hệ thống thương mại ở bãi xe thì sao?</div>
 <div class="a">Hệ thống thương mại dùng camera cố định, góc chuẩn, chiếu sáng hồng ngoại và phần cứng riêng, nên ổn định hơn. Đề tài hướng tới chi phí thấp: laptop + điện thoại/webcam, chạy offline, mã nguồn mở. Trong điều kiện tốt (biển thẳng, đủ sáng, đúng khoảng cách) đạt 77–91% mỗi khung và chốt đúng sau khoảng 1 giây.</div></div>
 <div class="q"><div class="t">35. Ban đêm, trời mưa, biển bẩn thì sao?</div>
@@ -121,11 +121,27 @@ mAP50 tìm biển <b>0,974</b> (169 ảnh test) · mAP50 đọc ký tự <b>0,98
 <div class="a">Có, em dùng trợ lý lập trình AI (Claude Code) để hỗ trợ viết mã, đo đạc và rà soát. Phần em chịu trách nhiệm: đặt yêu cầu và phạm vi, chọn công nghệ, huấn luyện mô hình trên Colab, thử nghiệm với camera thật, quyết định giữ/bỏ từng cải tiến dựa trên số đo, kiểm tra và phát hành.</div>
 <div class="tip">Trả lời trung thực. Chuẩn bị giải thích được từng bước của luồng xử lý (mục 3 báo cáo) và chạy demo trực tiếp để chứng minh hiểu hệ thống.</div></div>
 
-<h2>H. Câu hỏi demo trực tiếp</h2>
-<div class="q"><div class="t">39. Hội đồng yêu cầu demo ngay: chuẩn bị gì?</div>
-<div class="a">Mở sẵn DroidCam (đã Start, thấy hình) hoặc dùng camera laptop; in sẵn/mở ảnh biển số trên màn hình hoặc điện thoại thứ hai; chạy <span class="mono">BienSo.exe --source samples\test_camera</span> làm phương án dự phòng khi camera trục trặc; mở <span class="mono">output\plates.csv</span> bằng Excel để chứng minh đã lưu.</div></div>
-<div class="q"><div class="t">40. Đang demo mà đọc sai thì xử lý thế nào?</div>
-<div class="a">Giải thích ngay nguyên nhân theo số đo: biển quá nhỏ trong hình (&lt; 100 px), nghiêng, loá sáng. Đưa camera gần hơn, giữ thẳng và yên 2–3 giây. Chỉ ra nhãn "Kiểm tra lại" và cơ chế bỏ phiếu 3 lần giúp không lưu biển sai.</div></div>
+<h2>H. Bắn tốc độ, CSDL và Web tra cứu</h2>
+<div class="q"><div class="t">39. Phần mềm kết nối với bộ đo tốc độ STM32 + TFmini Plus như thế nào?</div>
+<div class="a">Qua cổng nối tiếp (USB-TTL, baud <span class="mono">115200</span>) bằng thư viện <span class="mono">pyserial</span>. STM32 gửi liên tục dòng tốc độ dạng <span class="mono">-650 cm/s</span> (mỗi ~840 ms); app đổi sang km/h (<span class="mono">|cms| × 0,036</span>). Khi vượt ngưỡng (<span class="mono">--limit</span>), app ghép với biển số của xe gần nhất, lưu lượt vi phạm và gửi xuống STM32 chuỗi <span class="mono">BIỂN,XeViPham,v:XX.X km/h</span> để hiển thị lên LCD 16×2 qua I2C2.</div></div>
+<div class="q hard"><div class="t">40. Khi có nhiều xe trong khung hình hoặc xe vi phạm chưa đọc kịp biển thì ghép tốc độ thế nào?</div>
+<div class="a">App coi xe có <b>khung biển số diện tích lớn nhất</b> là xe gần cảm biến nhất (xe đang bị tia laser chiếu). Nếu xe to nhất đó chưa đọc xong biển, <span class="mono">ViolationMatcher</span> chờ tối đa 5 giây để đọc tiếp, tuyệt đối <b>không lấy biển của xe nhỏ hơn ở xa</b> để tránh phạt nhầm. Hết 5 giây vẫn chưa đọc được thì gửi <span class="mono">Khong doc duoc</span> xuống LCD.</div></div>
+<div class="q"><div class="t">41. Tại sao tính vi phạm cho cả hai chiều (cả số âm và số dương cm/s)?</div>
+<div class="a">STM32 gửi dấu <span class="mono">-</span> khi vật lại gần và <span class="mono">+</span> khi ra xa. Ô tô có biển trước nên dễ chụp lúc lại gần, còn xe máy chỉ có biển sau nên phải chụp lúc xe đi ra xa; vì vậy app lấy trị tuyệt đối vận tốc cho cả hai chiều.</div></div>
+<div class="q"><div class="t">42. Nếu dây nối STM32 bị lỏng/rút giữa chừng hoặc mất dữ liệu nửa dòng thì sao?</div>
+<div class="a">Luồng đọc cổng COM gom byte cho đến khi gặp ký tự xuống dòng <span class="mono">\n</span> (giới hạn đệm 256 byte) nên không đọc nhầm <span class="mono">-650</span> bị cắt thành <span class="mono">50</span>. Khi rút dây hoặc lỗi cổng, luồng đọc dừng an toàn, thanh trạng thái hiện <span class="mono">MẤT KẾT NỐI STM32</span>, còn camera và nhận diện biển vẫn chạy bình thường.</div></div>
+<div class="q"><div class="t">43. Tại sao chọn SQLite và thư viện chuẩn <span class="mono">http.server</span> thay vì MySQL/Flask/React?</div>
+<div class="a">Mục tiêu là gọn nhẹ, chạy offline trong một file <span class="mono">.exe</span>: SQLite có sẵn trong Python (chỉ 1 file <span class="mono">output\bienso.db</span>, không cần cài server CSDL), <span class="mono">http.server</span> cũng có sẵn nên không làm nặng gói đóng gói. File Excel <span class="mono">plates.xlsx</span> dùng <span class="mono">openpyxl</span> tạo tự động mỗi lần lưu. Khi triển khai quy mô nhiều trạm có thể chuyển sang PostgreSQL/FastAPI mà không đổi logic nhận diện.</div></div>
+<div class="q hard"><div class="t">44. Trang web tra cứu có an toàn không? Có bị lộ file hệ thống hay SQL injection không?</div>
+<div class="a">Server chỉ lắng nghe trên <span class="mono">127.0.0.1</span> (máy khác trong mạng không truy cập được), từ chối header <span class="mono">Host</span> lạ (chống DNS rebinding), mọi truy vấn SQLite dùng tham số hoá (<span class="mono">?</span>), mọi chữ xuất ra HTML đều được escape chống XSS, và đường dẫn ảnh <span class="mono">/anh/&lt;id&gt;/crop|frame</span> kiểm tra chặt để chỉ trả file <span class="mono">.jpg</span> nằm trong <span class="mono">output\crops\</span> hoặc <span class="mono">output\frames\</span>.</div></div>
+<div class="q"><div class="t">45. Văn bản vi phạm xuất ra có giá trị pháp lý hoặc ghi mức phạt tiền không?</div>
+<div class="a">Không. Văn bản khổ A4 ghi rõ tiêu đề/ghi chú <b>"Bản mô phỏng phục vụ đồ án"</b> và không tự ghi mức tiền phạt (tránh sai lệch so với quy định pháp luật hiện hành); chỉ trình bày đầy đủ dữ kiện kỹ thuật: biển số, thời điểm, địa điểm đo, tốc độ đo được, ngưỡng, mức vượt và 2 ảnh chụp đối chứng.</div></div>
+
+<h2>I. Câu hỏi demo trực tiếp</h2>
+<div class="q"><div class="t">46. Hội đồng yêu cầu demo ngay: chuẩn bị gì?</div>
+<div class="a">Chạy <span class="mono">BienSo.exe</span> (mở DroidCam hoặc camera laptop/USB) để demo nhận diện trực tiếp; dùng <span class="mono">TRA_CUU_THU_DU_LIEU_MAU.bat</span> (<span class="mono">--web --demo</span>, 11 biển mẫu) để demo trang web tra cứu, gợi ý biển, lọc và xuất thông báo A4; khi demo bắn tốc độ trên bàn có thể hạ <span class="mono">--limit 2</span> hoặc nhấn phím <span class="mono">v</span> để giả lập một lượt vi phạm; giữ <span class="mono">BienSo.exe --source samples\test_camera</span> làm phương án dự phòng.</div></div>
+<div class="q"><div class="t">47. Đang demo mà đọc sai hoặc trang web báo không kết nối được thì xử lý thế nào?</div>
+<div class="a">Nếu đọc sai: giải thích theo số đo (biển &lt; 100 px, nghiêng, loá sáng), đưa camera gần hơn và giữ yên 2–3 giây; chỉ ra nhãn "Kiểm tra lại" và bỏ phiếu 3 lần. Nếu web báo <span class="mono">ERR_CONNECTION_REFUSED</span>: giải thích rõ trang web chạy tại <span class="mono">localhost:8000</span> và chỉ hoạt động khi cửa sổ dòng lệnh của <span class="mono">BienSo.exe --web</span> đang mở.</div></div>
 
 <div class="box" style="margin-top:10pt"><b>Mẹo trả lời:</b> (1) luôn trả lời kèm con số đo được; (2) chủ động nêu hạn chế trước khi bị hỏi; (3) không biết thì nói rõ "em chưa đo phần này" và nêu cách sẽ đo; (4) dẫn về demo khi có thể.</div>
 </body></html>

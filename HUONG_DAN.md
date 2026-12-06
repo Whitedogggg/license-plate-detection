@@ -1,6 +1,6 @@
 # Hướng dẫn chạy app nhận diện biển số, từng bước
 
-Làm xong hướng dẫn này, ní sẽ cầm điện thoại hướng vào xe và laptop **khoanh khung quanh biển số, ghi chữ biển số lên màn hình và tự lưu vào file Excel**.
+Làm xong hướng dẫn này, ní sẽ cầm điện thoại hướng vào xe và laptop **khoanh khung quanh biển số, ghi chữ biển số lên màn hình và tự lưu vào file Excel**. Nối thêm bộ đo tốc độ STM32 + laser TFmini Plus thì app biết **xe nào chạy quá tốc độ** (Phần 6B), và có **trang web tra cứu vi phạm** theo biển số, xuất được thông báo vi phạm (Phần 6C).
 
 > 💡 **Chỉ muốn dùng app, không cần sửa code?** Tải bản `.exe` ở trang [Releases](https://github.com/Whitedogggg/license-plate-detection/releases/latest), giải nén rồi đọc `DOC_TRUOC.txt` trong đó. Không cần Python, không cần làm theo file này.
 >
@@ -18,6 +18,8 @@ Làm xong hướng dẫn này, ní sẽ cầm điện thoại hướng vào xe v
 | 4 | Thử bằng ảnh mẫu | 1 lần |
 | 5 | Nối điện thoại làm webcam | 1 lần cài, mỗi lần dùng thì cắm cáp + bấm Start |
 | 6 | Chạy app với camera điện thoại | Mỗi lần dùng |
+| 6B | *(Không bắt buộc)* Bắn tốc độ: nối bộ đo STM32 + TFmini Plus | Mỗi lần dùng bộ đo |
+| 6C | Trang web tra cứu vi phạm (có dữ liệu mẫu để thử, không cần camera) | Khi cần |
 | 7 | Xem kết quả đã lưu | Khi cần |
 | 8 | *(Không bắt buộc)* Huấn luyện lại model, ví dụ để thêm biển xanh, biển đỏ | Khi cần |
 
@@ -310,8 +312,25 @@ có nút **Xem văn bản**, mở ra thông báo vi phạm khổ A4 có ảnh, b
 .venv\Scripts\python app.py --web
 ```
 
-Bản `.exe`: bấm đúp **`TRA_CUU_VI_PHAM.bat`**, hoặc chạy `.\BienSo.exe --web`. Trình duyệt tự mở `http://localhost:8000`; nếu không thấy mở thì tự gõ địa chỉ
+Bản `.exe`: bấm đúp **`TRA_CUU_VI_PHAM.bat`** (dữ liệu thật) hoặc **`TRA_CUU_THU_DU_LIEU_MAU.bat`** (11 biển mẫu), hoặc chạy `.\BienSo.exe --web`. Trình duyệt tự mở `http://localhost:8000`; nếu không thấy mở thì tự gõ địa chỉ
 này. Muốn tắt trang thì nhấn `Ctrl+C` trong cửa sổ PowerShell.
+
+> ⚠️ **Giữ cửa sổ PowerShell (hoặc cửa sổ đen của file `.bat`) mở suốt lúc dùng web.** Cửa sổ đó chính là "máy chủ" của
+> trang: đóng nó là trang tắt, trình duyệt báo **This site can't be reached / ERR_CONNECTION_REFUSED**. Mở lại bằng lệnh
+> trên (hoặc bấm đúp lại file `.bat`) rồi tải lại trang.
+
+**Các phần trên trang:**
+
+| Phần | Dùng để |
+|---|---|
+| Ô tìm kiếm (dải xanh trên cùng) | Gõ biển số; đang gõ là có danh sách gợi ý. Phím `/` đưa con trỏ vào ô |
+| Biển gần đây | Các biển vừa đi qua; bấm là tra luôn |
+| 4 thẻ số liệu (trang chủ) | Tổng lượt xe, số vi phạm, vi phạm hôm nay, tốc độ cao nhất |
+| Kết quả tra cứu | Biển số (vẽ như biển thật), số lượt đi qua, số lần vi phạm, tốc độ cao nhất |
+| Tab **Tất cả / Vi phạm / Không vi phạm** | Lọc bảng lịch sử |
+| Bảng lịch sử | Mỗi dòng một lượt: ảnh toàn cảnh + ảnh biển (bấm để xem to), giờ, tốc độ, ngưỡng, kết quả. Dòng vi phạm tô đỏ |
+| Nút **Tải Excel** (góc trên phải) | Tải bảng mọi lượt xe, định dạng sẵn (dòng vi phạm tô đỏ) |
+| Nhãn **DỮ LIỆU MẪU** | Đang xem dữ liệu mẫu (`--demo`), không phải dữ liệu thật |
 
 - Trang web và app camera chạy **cùng lúc** được: mở 2 cửa sổ PowerShell, một cái chạy `--serial`, một cái chạy
   `--web`. Bấm **Tra cứu** lại là thấy lượt mới.
@@ -503,6 +522,14 @@ files.download("runs/detect/train/weights/best.pt")
 | Ra chữ nhưng sai 1–2 ký tự | Phần đọc chữ chưa thật chuẩn với kiểu chữ biển số VN. Giữ camera lâu hơn và thẳng hơn |
 | Cửa sổ camera không hiện | Có thể đang nằm sau PowerShell, bấm biểu tượng Python trên Taskbar |
 | Đóng PowerShell là app tắt | Bình thường. Mỗi lần dùng làm lại: Phần 1 → cắm cáp, Start DroidCam (5.4) → Phần 6 |
+| Trình duyệt báo **This site can't be reached** / `ERR_CONNECTION_REFUSED` ở `localhost:8000` | Trang tra cứu chưa chạy hoặc cửa sổ của nó đã bị đóng. Chạy lại `.venv\Scripts\python app.py --web` (hoặc bấm đúp `TRA_CUU_VI_PHAM.bat`), **để nguyên cửa sổ đó**, rồi tải lại trang |
+| `Không mở được cổng 8000` khi mở trang tra cứu | Trang đã đang chạy ở một cửa sổ khác: vào thẳng `http://localhost:8000`. Muốn đổi cổng thì sửa `WEB_PORT` trong `config.py` |
+| Trang web báo **Cơ sở dữ liệu đang bận** | App camera đang ghi dữ liệu; tải lại trang sau vài giây |
+| Trang web không có gì / "Chưa có vi phạm nào" | Chưa có xe vi phạm nào được ghi. Thử với dữ liệu mẫu: `.venv\Scripts\python app.py --web --demo` |
+| `Không mở được cổng COM5` (bắn tốc độ) | Sai cổng (app in ra danh sách cổng đang có) hoặc PuTTY/Serial Monitor đang mở cổng đó. Xem Phần 6B |
+| Thanh dưới hiện `MẤT KẾT NỐI STM32` | Dây USB-TTL lỏng hoặc bị rút. Thoát app, cắm lại, chạy lại |
+| Thanh dưới hiện `-- km/h` mãi | App chưa nhận được số đo: kiểm tra cổng COM, dây TX/RX/GND, và `--baud` (mặc định 115200) |
+| `⚠ Không cập nhật được ... plates.xlsx` | Đang mở `plates.xlsx` bằng Excel. Dữ liệu vẫn được lưu; đóng Excel là lần lưu sau file tự cập nhật |
 
 Vẫn không được thì **chụp màn hình cả cửa sổ PowerShell** gửi người hỗ trợ.
 
@@ -517,4 +544,10 @@ Vẫn không được thì **chụp màn hình cả cửa sổ PowerShell** gử
    .venv\Scripts\python app.py --source 1
    ```
    (hoặc chỉ `.venv\Scripts\python app.py` để app hỏi chọn camera).
-4. Hướng vào biển số, giữ yên 2–3 giây. Nhấn `q` để thoát. Kết quả xem bằng lệnh `start output\plates.csv`.
+4. Hướng vào biển số, giữ yên 2–3 giây. Nhấn `q` để thoát. Kết quả xem bằng lệnh `start output\plates.xlsx`.
+5. *(Bắn tốc độ)* Cắm USB-TTL của bộ đo STM32, thay bước 3 bằng:
+   ```powershell
+   .venv\Scripts\python app.py --serial COM5 --limit 20
+   ```
+6. *(Tra cứu vi phạm)* Mở thêm một cửa sổ PowerShell (Phần 1) và chạy `.venv\Scripts\python app.py --web`, trình duyệt tự
+   mở `http://localhost:8000`. Để nguyên cửa sổ đó trong lúc dùng web. Muốn thử với dữ liệu mẫu thì thêm `--demo`.

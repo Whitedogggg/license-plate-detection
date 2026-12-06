@@ -127,7 +127,8 @@ TRANG WEB TRA CỨU VI PHẠM
     - Nút "Tải Excel" ở góc trên: tải bảng mọi lượt xe.
     - Chạy cùng lúc được với app camera: mở BAN_TOC_DO.bat và TRA_CUU_VI_PHAM.bat song song,
       bấm Tra cứu lại là thấy lượt mới.
-    - Đóng cửa sổ đen của TRA_CUU_VI_PHAM.bat là tắt trang.
+    - QUAN TRỌNG: để nguyên cửa sổ đen của file .bat trong suốt lúc dùng web. Cửa sổ đó là "máy chủ"
+      của trang; đóng nó là trang tắt (trình duyệt báo "This site can't be reached").
     - Văn bản vi phạm là bản MÔ PHỎNG phục vụ đồ án, không có giá trị pháp lý.
 
 
@@ -153,6 +154,10 @@ GẶP LỖI?
   "Không tìm thấy camera nào"            > chưa cắm webcam / chưa Start trong DroidCam Client.
   "Không mở được camera 1"               > đóng Zoom, Teams, app Camera rồi mở lại.
   Trang web báo "Cơ sở dữ liệu đang bận" > tải lại trang sau vài giây.
+  Trình duyệt báo "This site can't be reached" / ERR_CONNECTION_REFUSED ở localhost:8000
+                                         > cửa sổ đen của trang tra cứu đã bị đóng (hoặc chưa mở): bấm đúp lại
+                                           TRA_CUU_VI_PHAM.bat, ĐỂ NGUYÊN cửa sổ đen, rồi tải lại trang.
+  Trang web trống / "Chưa có vi phạm nào"   > chưa có xe vi phạm nào được ghi; thử TRA_CUU_THU_DU_LIEU_MAU.bat.
   "Không mở được cổng 8000"              > trang tra cứu đã mở rồi: vào http://localhost:8000
   Diệt virus chặn / xoá BienSo.exe       > thêm thư mục app vào danh sách ngoại lệ (exclusion).
   Thiếu file .dll (MSVCP140.dll...)      > cài https://aka.ms/vs/17/release/vc_redist.x64.exe
