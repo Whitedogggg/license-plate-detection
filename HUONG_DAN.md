@@ -317,6 +317,37 @@ này. Muốn tắt trang thì nhấn `Ctrl+C` trong cửa sổ PowerShell.
   `--web`. Bấm **Tra cứu** lại là thấy lượt mới.
 - Gõ biển có hay không có dấu đều được: `51F12345`, `51f-123.45`, hoặc một phần như `51F`.
 - Để trống rồi bấm **Tra cứu** thì trang hiện 20 vi phạm gần nhất.
+- Đang gõ là có **gợi ý biển số**; hàng **Biển gần đây** bấm vào là tra luôn; phím `/` đưa con trỏ vào ô tìm.
+- Trang chủ có 4 thẻ số liệu (tổng lượt xe, số vi phạm, vi phạm hôm nay, tốc độ cao nhất); kết quả tra cứu có tab lọc
+  **Tất cả / Vi phạm / Không vi phạm**.
+- Biển không có trong dữ liệu: trang **giữ nguyên**, chỉ hiện dòng báo vàng "Không tìm thấy biển số ..." dưới ô tìm, kèm
+  các biển gần giống (cùng 3 ký tự đầu) để bấm vào.
+- **Xuất văn bản vi phạm** (mỗi văn bản một trang A4, mở ở tab mới rồi bấm **In / Lưu PDF**):
+
+  | Muốn xuất | Bấm |
+  |---|---|
+  | Một lượt | **Xem văn bản** ở cuối dòng |
+  | Các lượt tự chọn | Tích ô đầu dòng (hoặc **Chọn tất cả vi phạm**), rồi **Xuất văn bản đã chọn (n)** |
+  | Tất cả vi phạm đang xem | **Xuất tất cả vi phạm** |
+  | Mọi vi phạm của một xe | Nút biển số màu đỏ ở dòng **Xuất từng xe** |
+
+**Thử với dữ liệu mẫu** (không cần camera hay STM32):
+
+```powershell
+.venv\Scripts\python app.py --web --demo
+```
+
+Bản `.exe`: bấm đúp **`TRA_CUU_THU_DU_LIEU_MAU.bat`**. Lần đầu app tạo 11 biển số mẫu (ảnh thật trong
+`samples\test_camera`, tốc độ giả lập, ngưỡng 20 km/h) vào thư mục riêng `output_demo\`, **không lẫn** với
+`output\` thật. Muốn tạo lại từ đầu thì xoá thư mục `output_demo`.
+
+| Gõ thử | Kết quả |
+|---|---|
+| `51A-572.76`, `30E-502.07` | 2–3 lượt, có 2 lần vi phạm mỗi xe |
+| `50LD-057.01`, `65P2-3212`, `30N-9357` | Có 1 lần vi phạm |
+| `29A-871.80`, `51G-656.55`, `30G-199.09`, `65A-004.50`, `57M-1995` | Chỉ có lượt không vi phạm |
+| `30E` hoặc `51` | Gõ một phần: ra nhiều xe |
+| `99Z-999.99` | Không có: trang giữ nguyên, hiện "Không tìm thấy" |
 - Nút **Tải Excel** ở góc trên tải file Excel mới nhất.
 - Trang chỉ mở được trên chính máy này (`localhost`), máy khác trong mạng không vào được.
 - Văn bản vi phạm ghi rõ **"Văn bản mô phỏng phục vụ đồ án"** và không ghi mức tiền phạt. Địa điểm in trên văn bản

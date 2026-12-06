@@ -423,11 +423,22 @@ def main() -> None:
     ap.add_argument("--baud", type=int, default=config.SERIAL_BAUD)
     ap.add_argument("--limit", type=float, default=config.SPEED_LIMIT_KMH, help="ngưỡng tốc độ, km/h")
     ap.add_argument("--web", action="store_true", help="mở trang web tra cứu vi phạm (http://localhost:8000)")
+    ap.add_argument("--demo", action="store_true",
+                    help="cùng --web: dùng dữ liệu mẫu trong output_demo/ (11 biển, có vi phạm) để thử trang tra cứu")
     args = ap.parse_args()
+    if args.demo and not args.web:
+        ap.error("--demo chỉ dùng cùng --web (vd. python app.py --web --demo)")
     if args.web:
         from web import serve
 
-        serve(config.OUTPUT_DIR, config.WEB_PORT)
+        out_dir = config.OUTPUT_DIR
+        if args.demo:
+            from demo_data import DEMO_DIR, seed_demo
+
+            out_dir = DEMO_DIR
+            if n := seed_demo():
+                print(f"Đã tạo {n} lượt xe mẫu trong {DEMO_DIR}")
+        serve(out_dir, config.WEB_PORT, demo=args.demo)
         return
     config.CONF = args.conf
     is_path = args.source is not None and os.path.exists(args.source)

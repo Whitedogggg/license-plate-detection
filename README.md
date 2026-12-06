@@ -4,7 +4,7 @@ Cầm điện thoại hướng vào xe. Laptop hiện hình từ camera, **khoan
 
 ## Dùng ngay, không cần cài Python
 
-1. Vào trang **[Releases](https://github.com/Whitedogggg/license-plate-detection/releases/latest)** và tải file `BienSo-...-windows.zip` ở mục **Assets** (~320 MB).
+1. Vào trang **[Releases](https://github.com/Whitedogggg/license-plate-detection/releases/latest)** và tải file `BienSo-...-windows.zip` ở mục **Assets** (~280 MB).
 2. **Giải nén** (chuột phải → *Extract All*). Không chạy thẳng trong file zip.
 3. Mở **`DOC_TRUOC.txt`** trong thư mục vừa giải nén, làm theo các bước, rồi bấm đúp vào **`BienSo.exe`**.
    Bắn tốc độ: bấm đúp **`BAN_TOC_DO.bat`** (sửa cổng COM trong file trước). Tra cứu vi phạm: bấm đúp **`TRA_CUU_VI_PHAM.bat`**.
@@ -160,7 +160,7 @@ Cùng một biển số trong 30 giây chỉ được lưu 1 lần.
 
 **Bắn tốc độ** (nối bộ đo STM32 + TFmini Plus qua USB-TTL): `.venv\Scripts\python app.py --serial COM5 --limit 20`. App lưu mọi xe kèm tốc độ, xe vi phạm viền đỏ, xe đúng tốc độ viền xanh, và gửi biển xe vi phạm lên LCD.
 
-**Tra cứu vi phạm** trên web: `.venv\Scripts\python app.py --web` rồi mở http://localhost:8000. Kết quả dễ đọc nhất ở `output\plates.xlsx`. Xem HUONG_DAN.md, Phần 6B và 6C.
+**Tra cứu vi phạm** trên web: `.venv\Scripts\python app.py --web` rồi mở http://localhost:8000 (thêm `--demo` để thử với 11 biển số mẫu). Xuất văn bản vi phạm theo lượt, theo chọn, theo từng xe hoặc tất cả. Kết quả dễ đọc nhất ở `output\plates.xlsx`. Xem HUONG_DAN.md, Phần 6B và 6C.
 
 ---
 

@@ -10,6 +10,7 @@ build_log.txt
 
 # kết quả chạy app: biển số người dùng chụp
 output/
+output_demo/
 
 # dataset Roboflow đã tải (~225 MB, tải lại bằng code trong HUONG_DAN.md Phần 8)
 datasets/

@@ -1,4 +1,4 @@
-APP NHẬN DIỆN BIỂN SỐ XE + BẮN TỐC ĐỘ — HƯỚNG DẪN SỬ DỤNG (bản v1.1.0)
+APP NHẬN DIỆN BIỂN SỐ XE + BẮN TỐC ĐỘ — HƯỚNG DẪN SỬ DỤNG (bản v1.1.1)
 =========================================================================
 
 App khoanh khung quanh biển số xe trên hình camera, đọc chữ biển số và tự lưu vào máy
@@ -12,6 +12,7 @@ TRONG THƯ MỤC NÀY CÓ GÌ?
   BienSo.exe             app (một file duy nhất, đã mang sẵn model và thư viện)
   BAN_TOC_DO.bat         bấm đúp: chạy chế độ bắn tốc độ (cần nối STM32, xem mục BẮN TỐC ĐỘ)
   TRA_CUU_VI_PHAM.bat    bấm đúp: mở trang web tra cứu vi phạm
+  TRA_CUU_THU_DU_LIEU_MAU.bat  bấm đúp: mở trang tra cứu với 11 biển số MẪU để thử (không cần camera)
   samples\               ảnh mẫu để thử khi chưa có camera
   DOC_TRUOC.txt          file bạn đang đọc
   output\                (tự tạo ở lần chạy đầu) nơi lưu kết quả
@@ -103,9 +104,26 @@ TRANG WEB TRA CỨU VI PHẠM
   (nếu không tự mở thì gõ địa chỉ này vào Chrome / Edge).
     - Gõ biển số (có hay không có dấu đều được, vd. 51F12345 hoặc 51F-123.45, hoặc một phần
       như 51F) > Tra cứu: hiện mọi lần xe đi qua: ngày giờ, tốc độ, ảnh chụp lúc đó.
+    - Đang gõ là có danh sách gợi ý biển số; hàng "Biển gần đây" bấm vào là tra luôn. Phím / để tìm nhanh.
+    - Biển không có trong dữ liệu: trang GIỮ NGUYÊN, chỉ hiện dòng báo "Không tìm thấy biển số ..."
+      kèm các biển gần giống (bấm vào là tra).
+    - Trang chủ có 4 ô số liệu: tổng lượt xe, số vi phạm, vi phạm hôm nay, tốc độ cao nhất.
+    - Kết quả tra cứu có tab lọc: Tất cả / Vi phạm / Không vi phạm.
     - Để trống > Tra cứu: hiện các vi phạm gần nhất.
-    - Lượt vi phạm có nút "Xem văn bản": thông báo vi phạm khổ A4 có ảnh. Bấm "In / Lưu PDF"
-      (muốn lưu file thì chọn máy in "Microsoft Print to PDF" / "Save as PDF").
+    - XUẤT VĂN BẢN VI PHẠM (thông báo khổ A4 có ảnh, mỗi văn bản 1 trang):
+        + Từng lượt: nút "Xem văn bản" ở cuối dòng.
+        + Theo chọn: tích ô ở đầu các dòng vi phạm (hoặc "Chọn tất cả vi phạm") > "Xuất văn bản đã chọn".
+        + Tất cả: nút "Xuất tất cả vi phạm".
+        + Từng xe: bấm nút biển số màu đỏ ở dòng "Xuất từng xe" (mọi vi phạm của xe đó).
+      Trang văn bản mở ở tab mới > bấm "In / Lưu PDF" (muốn lưu file thì chọn máy in
+      "Microsoft Print to PDF" / "Save as PDF").
+    - THỬ VỚI DỮ LIỆU MẪU: bấm đúp TRA_CUU_THU_DU_LIEU_MAU.bat. Có sẵn 11 biển (ảnh thật trong
+      samples\test_camera, tốc độ giả lập, ngưỡng 20 km/h), dữ liệu nằm riêng trong output_demo,
+      KHÔNG lẫn với dữ liệu thật. Biển gợi ý để gõ thử:
+         Có vi phạm:    51A-572.76 (2 lần), 30E-502.07 (2 lần), 50LD-057.01, 65P2-3212, 30N-9357
+         Không vi phạm: 29A-871.80, 51G-656.55, 30G-199.09, 65A-004.50, 57M-1995
+         Gõ một phần:   30E  hoặc  51  (ra nhiều xe)
+         Không có:      99Z-999.99  (trang giữ nguyên, hiện "Không tìm thấy")
     - Nút "Tải Excel" ở góc trên: tải bảng mọi lượt xe.
     - Chạy cùng lúc được với app camera: mở BAN_TOC_DO.bat và TRA_CUU_VI_PHAM.bat song song,
       bấm Tra cứu lại là thấy lượt mới.
@@ -153,6 +171,7 @@ DÙNG NÂNG CAO (gõ trong cửa sổ cmd ở thư mục app)
   BienSo.exe --serial COM5 --limit 20        bắn tốc độ (cổng COM, ngưỡng km/h)
   BienSo.exe --serial COM5 --source droid    bắn tốc độ với camera điện thoại
   BienSo.exe --web                           trang web tra cứu vi phạm
+  BienSo.exe --web --demo                    trang tra cứu với dữ liệu mẫu (thư mục output_demo)
   BienSo.exe --conf 0.3                      hạ ngưỡng tin cậy (mặc định 0.4) để bắt biển mờ hơn
 
 

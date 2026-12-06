@@ -53,7 +53,8 @@ class TestWeb(unittest.TestCase):
         page = body.decode("utf-8")
         self.assertEqual(status, 200)
         self.assertIn("51F-123.45", page)
-        self.assertNotIn("30A-999.99", page)  # trang chủ chỉ liệt kê vi phạm
+        table = page[page.index("Vi phạm gần đây"):]
+        self.assertNotIn("30A-999.99", table)  # bảng ở trang chủ chỉ liệt kê vi phạm (nút "biển gần đây" thì có mọi biển)
 
     def test_search_shows_all_passes_with_images_and_notice_link(self):
         status, _, body = self.get("/?q=51f-123.45")
@@ -102,6 +103,58 @@ class TestWeb(unittest.TestCase):
             status, _, body = self.get("/?q=51F")
         self.assertEqual(status, 503)
         self.assertIn("đang bận", body.decode("utf-8"))
+
+    def test_count_api_for_staying_on_page(self):
+        import json
+        status, headers, body = self.get("/api/dem?q=51f-123")
+        self.assertEqual((status, headers["Content-Type"].split(";")[0]), (200, "application/json"))
+        self.assertEqual(json.loads(body)["so_luot"], 2)
+        self.assertEqual(json.loads(self.get("/api/dem?q=99Z99999")[2])["so_luot"], 0)
+
+    def test_search_page_has_inline_not_found_and_export_controls(self):
+        page = self.get("/?q=51F")[2].decode("utf-8")
+        self.assertIn('id="thong-bao"', page)  # chỗ hiện "không tìm thấy" mà không chuyển trang
+        self.assertIn('aria-live="polite"', page)
+        self.assertIn('name="ids" value="1"', page)  # ô chọn chỉ có ở lượt vi phạm
+        self.assertNotIn('name="ids" value="2"', page)
+        self.assertIn("/van-ban?bien=51F12345", page)  # xuất tất cả vi phạm của từng xe
+
+    def test_export_selected_notices(self):
+        page = self.get("/van-ban?ids=1&ids=2&ids=3")[2].decode("utf-8")
+        self.assertEqual(page.count("THÔNG BÁO VI PHẠM TỐC ĐỘ"), 1)  # 2, 3 không vi phạm: bỏ qua
+        self.assertIn("window.print()", page)
+
+    def test_export_per_vehicle_and_all(self):
+        self.assertEqual(self.get("/van-ban?bien=51F-123.45")[2].decode("utf-8").count("THÔNG BÁO VI PHẠM TỐC ĐỘ"), 1)
+        self.assertEqual(self.get("/van-ban?tat_ca=1")[2].decode("utf-8").count("THÔNG BÁO VI PHẠM TỐC ĐỘ"), 1)
+
+    def test_export_nothing_selected(self):
+        status, _, body = self.get("/van-ban")
+        self.assertEqual(status, 404)
+        self.assertIn("Chưa chọn", body.decode("utf-8"))
+        self.assertEqual(self.get("/van-ban?ids=abc")[0], 404)
+
+    def test_second_server_on_same_port_refused(self):
+        # Windows: SO_REUSEADDR cho 2 server cùng nghe một cổng, trình duyệt vào nhầm server cũ mà không ai báo
+        from web import serve
+        with self.assertRaises(SystemExit) as cm:
+            serve(self.tmp.name, self.server.server_address[1], open_browser=False)
+        self.assertIn("Không mở được cổng", str(cm.exception.code))
+
+    def test_suggest_api_and_not_found_suggestions(self):
+        import json
+        self.assertEqual(json.loads(self.get("/api/goi-y?q=51f")[2]), {"goi_y": ["51F-123.45"]})
+        d = json.loads(self.get("/api/dem?q=51F-999.99")[2])
+        self.assertEqual(d["so_luot"], 0)
+        self.assertEqual(d["goi_y"], ["51F-123.45"])  # cùng 3 ký tự đầu: gợi ý biển gần giống
+
+    def test_home_dashboard_and_result_filters(self):
+        home = self.get("/")[2].decode("utf-8")
+        self.assertIn("Tổng lượt xe", home)
+        self.assertIn('list="goi-y-bien"', home)  # gợi ý khi gõ
+        res = self.get("/?q=51F")[2].decode("utf-8")
+        self.assertIn('data-loc="vi-pham"', res)  # tab lọc
+        self.assertIn('class="bien-so"', res)  # biển số vẽ như biển thật
 
     def test_foreign_host_rejected(self):
         req = urllib.request.Request(self.base + "/?q=51F", headers={"Host": "evil.example:80"})

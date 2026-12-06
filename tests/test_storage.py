@@ -11,7 +11,8 @@ from unittest import mock
 import numpy as np
 
 import storage
-from storage import PlateStore, connect, find, get, recent_violations, summary
+from storage import (PlateStore, connect, find, get, overview, recent_plates, recent_violations, suggest,
+                     summary, violations)
 
 
 class TestStorage(unittest.TestCase):
@@ -191,6 +192,44 @@ class TestStorage(unittest.TestCase):
                 self.assertTrue(s.save("51F12345", img, img, 0.9, now=1000))
             with closing(connect(s.db_path)) as conn:
                 self.assertEqual(len(find(conn, "51F")), 1)  # CSDL vẫn có, chỉ Excel chưa cập nhật
+
+    def test_violations_filters(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s = PlateStore(tmp, 0)
+            img = np.zeros((10, 10, 3), np.uint8)
+            s.save("51F12345", img, img, 0.9, now=1000, speed_kmh=25, limit_kmh=20, violation=True)   # 1
+            s.save("51F12345", img, img, 0.9, now=1001, speed_kmh=12, limit_kmh=20, violation=False)  # 2
+            s.save("30A99999", img, img, 0.9, now=1002, speed_kmh=31, limit_kmh=20, violation=True)   # 3
+            with closing(connect(s.db_path)) as conn:
+                ids = lambda rows: [r["id"] for r in rows]  # noqa: E731
+                self.assertEqual(ids(violations(conn, ids=[1, 2, 3])), [1, 3])
+                self.assertEqual(ids(violations(conn, ids=[])), [])
+                self.assertEqual(ids(violations(conn, plate="51f-123.45")), [1])
+                self.assertEqual(ids(violations(conn)), [1, 3])
+
+    def test_demo_seed_is_idempotent(self):
+        from demo_data import seed_demo
+        with tempfile.TemporaryDirectory() as tmp:
+            n = seed_demo(tmp)
+            self.assertGreater(n, 10)
+            self.assertEqual(seed_demo(tmp), 0)  # đã có dữ liệu: không thêm lần nữa
+            with closing(connect(os.path.join(tmp, "bienso.db"))) as conn:
+                self.assertGreater(len(violations(conn)), 3)
+                self.assertTrue(find(conn, "51A-572.76"))
+
+    def test_overview_recent_and_suggest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s = PlateStore(tmp, 0)
+            img = np.zeros((10, 10, 3), np.uint8)
+            now = time.time()
+            s.save("51F12345", img, img, 0.9, now=now - 86400 * 3, speed_kmh=25, limit_kmh=20, violation=True)
+            s.save("51F12399", img, img, 0.9, now=now - 60, speed_kmh=33, limit_kmh=20, violation=True)
+            s.save("30A99999", img, img, 0.9, now=now - 30, speed_kmh=12, limit_kmh=20, violation=False)
+            with closing(connect(s.db_path)) as conn:
+                self.assertEqual(tuple(overview(conn)), (3, 2, 1, 33))  # tổng, vi phạm, vi phạm hôm nay, cao nhất
+                self.assertEqual([r["plate"] for r in recent_plates(conn, 5)], ["30A99999", "51F12399", "51F12345"])
+                self.assertEqual([r["display"] for r in suggest(conn, "51f")], ["51F-123.45", "51F-123.99"])
+                self.assertEqual(suggest(conn, "%"), [])
 
     def test_rejects_unsafe_plate(self):
         with tempfile.TemporaryDirectory() as tmp:

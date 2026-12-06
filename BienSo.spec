@@ -23,9 +23,11 @@ a = Analysis(
     binaries=tv_binaries + [(os.path.join(os.environ["SystemRoot"], "System32", "vcruntime140_threads.dll"), ".")],
     datas=datas,
     # web.py và speedlink.py chỉ được import trong main() khi có --web / --serial: khai báo rõ cho chắc
-    hiddenimports=collect_submodules("ultralytics") + ["lap", "web", "speedlink", "serial", "openpyxl"],
+    hiddenimports=collect_submodules("ultralytics") + ["lap", "web", "speedlink", "demo_data", "serial", "openpyxl"],
     # chế độ cloud cần API key riêng nên bản chia sẻ bỏ ra cho nhẹ (code chỉ import khi chạy --detector roboflow)
-    excludes=["inference_sdk", "supervision", "roboflow", "tensorboard", "IPython", "jupyter", "notebook"],
+    # polars (~49 MB) ultralytics chỉ dùng khi huấn luyện / vẽ biểu đồ / benchmark (import nằm trong hàm); đo 2026-12-06:
+    # chặn polars rồi chạy nhận diện + ByteTrack trên 5 ảnh mẫu vẫn đọc đúng 5/5
+    excludes=["inference_sdk", "supervision", "roboflow", "tensorboard", "IPython", "jupyter", "notebook", "polars"],
 )
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, a.binaries, a.datas, [], name="BienSo", console=True, upx=False)

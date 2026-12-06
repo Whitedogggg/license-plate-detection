@@ -64,6 +64,46 @@ def recent_violations(conn: sqlite3.Connection, limit: int = 20) -> list[sqlite3
     return conn.execute("SELECT * FROM luot_xe WHERE vi_pham = 1 ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
 
 
+def violations(conn: sqlite3.Connection, ids: list[int] | None = None, plate: str | None = None,
+               limit: int = 500) -> list[sqlite3.Row]:
+    """Lượt VI PHẠM để xuất văn bản: theo danh sách id đã chọn, theo đúng một biển số, hoặc tất cả. Lấy `limit` lượt
+    MỚI NHẤT (khi quá nhiều thì bỏ lượt cũ, không bỏ lượt mới), trả theo thứ tự thời gian (cũ trước)."""
+    if ids is not None and not ids:
+        return []
+    sql, args = "SELECT * FROM luot_xe WHERE vi_pham = 1", []
+    if ids is not None:
+        sql += f" AND id IN ({','.join('?' * len(ids))})"  # chỉ ghép dấu ?, giá trị vẫn truyền bằng tham số
+        args += ids
+    if plate is not None:
+        sql += " AND plate = ?"
+        args.append(plate_key(plate))
+    return conn.execute(sql + " ORDER BY id DESC LIMIT ?", (*args, limit)).fetchall()[::-1]
+
+
+def overview(conn: sqlite3.Connection) -> tuple[int, int, int, float | None]:
+    """(tổng lượt, số vi phạm, vi phạm hôm nay, tốc độ cao nhất) cho các thẻ số liệu ở trang chủ."""
+    today = time.strftime("%Y-%m-%d")
+    row = conn.execute("SELECT COUNT(*), COALESCE(SUM(vi_pham = 1), 0), "
+                       "COALESCE(SUM(vi_pham = 1 AND thoi_diem >= ?), 0), MAX(toc_do_kmh) FROM luot_xe",
+                       (today,)).fetchone()
+    return row[0], row[1], row[2], row[3]
+
+
+def recent_plates(conn: sqlite3.Connection, limit: int = 6) -> list[sqlite3.Row]:
+    """Các biển khác nhau đi qua gần nhất (mới nhất trước), cho nút "biển gần đây"."""
+    return conn.execute("SELECT plate, display, MAX(id) AS last FROM luot_xe GROUP BY plate ORDER BY last DESC LIMIT ?",
+                        (limit,)).fetchall()
+
+
+def suggest(conn: sqlite3.Connection, query: str, limit: int = 8) -> list[sqlite3.Row]:
+    """Các biển khác nhau có chứa chuỗi đã gõ (gợi ý khi gõ / khi không tìm thấy)."""
+    key = plate_key(query)
+    if not key:
+        return []
+    return conn.execute("SELECT plate, display FROM luot_xe WHERE plate LIKE ? GROUP BY plate ORDER BY plate LIMIT ?",
+                        (f"%{key}%", limit)).fetchall()
+
+
 def summary(conn: sqlite3.Connection, query: str) -> tuple[int, int, float | None]:
     """(số lượt, số lần vi phạm, tốc độ cao nhất) của mọi lượt khớp, không bị giới hạn số dòng như find()."""
     row = conn.execute("SELECT COUNT(*), COALESCE(SUM(vi_pham = 1), 0), MAX(toc_do_kmh) FROM luot_xe WHERE plate LIKE ?",
