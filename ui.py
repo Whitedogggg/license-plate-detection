@@ -40,6 +40,7 @@ KEYS = {
     "error": [("Q", "Thoát"), ("S", "Chụp ảnh")],
     "image": [("Phím bất kỳ", "Ảnh tiếp"), ("Q", "Thoát")],
 }
+SPEED_COLORS = {"ok": GREEN, "idle": MUTED, "bad": RED, "error": RED}  # ô tốc độ ở thanh dưới (--serial)
 
 
 def _font(name: str, size: int):
@@ -70,12 +71,13 @@ class Screen:
         self.f_plate_big = _font("consolab.ttf", 36)
         self.f_plate = _font("consolab.ttf", 22)
 
-    def add_saved(self, crop, plate: str, conf: float) -> None:
-        """Gọi khi một biển vừa được lưu (có thể từ luồng nền: deque.appendleft an toàn giữa các luồng)."""
-        self.recent.appendleft((crop.copy(), plate, time.strftime("%H:%M:%S"), conf, time.time()))
+    def add_saved(self, crop, plate: str, conf: float, kmh: float | None = None, violation: bool | None = None) -> None:
+        """Gọi khi một biển vừa được lưu (có thể từ luồng nền: deque.appendleft an toàn giữa các luồng).
+        violation: True = viền đỏ + "VI PHẠM", False = viền xanh, None = không đo tốc độ (kiểu cũ)."""
+        self.recent.appendleft((crop.copy(), plate, time.strftime("%H:%M:%S"), conf, time.time(), kmh, violation))
         self.saved += 1
 
-    def render(self, frame, boxes, fps: float | None, state: str = "live", info: str = "") -> np.ndarray:
+    def render(self, frame, boxes, fps: float | None, state: str = "live", info: str = "", speed=None) -> np.ndarray:
         """boxes: [(x1, y1, x2, y2), nhãn, đã_chốt]. Trả ảnh BGR rộng thêm PANEL_W bên phải.
 
         Mỗi khung chỉ dán chữ đã vẽ sẵn (_sprite) và cột phải đã vẽ sẵn (_panel); đổi cả ảnh sang Pillow mỗi
@@ -88,7 +90,7 @@ class Screen:
         for (x1, y1, x2, y2), label, done in boxes:
             self._box(canvas, x1, y1, x2, y2, label, done, w, h)
         self._top_bar(canvas, w, fps, state)
-        self._bottom_bar(canvas, w, h, state, info)
+        self._bottom_bar(canvas, w, h, state, info, speed)
         return canvas
 
     def _box(self, canvas, x1, y1, x2, y2, label, done, w, h) -> None:
@@ -120,7 +122,7 @@ class Screen:
         clock = _sprite(time.strftime("%H:%M:%S   %d/%m/%Y"), self.f_text, TEXT)
         _blit(canvas, clock, w - clock[0].shape[1] - 16, BAR_H // 2, center_y=True)
 
-    def _bottom_bar(self, canvas, w, h, state, info) -> None:
+    def _bottom_bar(self, canvas, w, h, state, info, speed=None) -> None:
         y0 = h - FOOT_H
         _shade(canvas[y0:h, :w])
         x = 12
@@ -131,9 +133,18 @@ class Screen:
             cv2.rectangle(canvas, (x, y0 + 7), (x + kw, h - 7), _bgr(BORDER), 1)
             _blit(canvas, cap, x + 7, y0 + FOOT_H // 2, center_y=True)
             x = _blit(canvas, _sprite(action, self.f_small, MUTED), x + kw + 8, y0 + FOOT_H // 2, center_y=True) + 22
-        if info:
+        right = w - 16
+        if speed:  # (chữ, mức): ô viền màu sát phải, info lùi sang trái
+            text, level = speed
+            s = _sprite(text, self.f_label, SPEED_COLORS.get(level, MUTED))
+            sw = s[0].shape[1]
+            cv2.rectangle(canvas, (right - sw - 20, y0 + 3), (right, h - 3), _bgr(MUTED_BG), -1)
+            cv2.rectangle(canvas, (right - sw - 20, y0 + 3), (right, h - 3), _bgr(SPEED_COLORS.get(level, BORDER)), 1)
+            _blit(canvas, s, right - sw - 10, y0 + FOOT_H // 2, center_y=True)
+            right -= sw + 20 + 16
+        if info and right > x:
             s = _sprite(info, self.f_small, MUTED)
-            _blit(canvas, s, max(x, w - s[0].shape[1] - 16), y0 + FOOT_H // 2, center_y=True)
+            _blit(canvas[:, :right], s, max(x, right - s[0].shape[1]), y0 + FOOT_H // 2, center_y=True)
 
     def _panel(self, h: int) -> np.ndarray:
         """Cột phải; chỉ vẽ lại khi có biển mới, khi nhãn MỚI hết hạn, hoặc khi đổi chiều cao."""
@@ -147,34 +158,53 @@ class Screen:
         d.line((0, 0, 0, h), fill=BORDER)
         pad, cw = 16, PANEL_W - 32
         d.text((pad, 24), "BIỂN SỐ MỚI NHẤT", font=self.f_tag, fill=MUTED, anchor="lm")
-        hero_h = 218
-        d.rounded_rectangle((pad, 40, pad + cw, 40 + hero_h), radius=10, fill=CARD,
-                            outline=GREEN if is_new else BORDER, width=2 if is_new else 1)
-        if not recent:
+        hero = recent[0] if recent else None
+        status = hero[6] if hero else None  # True vi phạm / False không / None không đo tốc độ
+        hero_h = 218 if hero is None or (hero[5] is None and status is None) else 238  # thêm dòng tốc độ
+        if status is None:
+            outline, width = (GREEN, 2) if is_new else (BORDER, 1)
+        else:
+            outline, width = (RED if status else GREEN), 3
+        d.rounded_rectangle((pad, 40, pad + cw, 40 + hero_h), radius=10, fill=CARD, outline=outline, width=width)
+        if hero is None:
             d.multiline_text((pad + 16, 60), "Chưa có biển nào.\n\nHướng camera vào biển số,\ngiữ yên 2–3 giây.",
                              font=self.f_text, fill=MUTED, spacing=6)
         else:
-            crop, plate, when, conf, _ = recent[0]
+            crop, plate, when, conf, _, kmh, violation = hero
             _paste_fit(img, crop, pad + 12, 52, cw - 24, 96)
             d.text((pad + 12, 158), plate, font=self.f_plate_big, fill=TEXT)
-            self._meta(d, pad + 12, 206, when, conf)
+            meta_y = 206
+            if hero_h > 218:
+                speed = "-- km/h" if kmh is None else f"{kmh:.0f} km/h"
+                d.text((pad + 12, 214), speed, font=self.f_plate, fill=RED if violation else GREEN, anchor="lm")
+                meta_y = 246
+            self._meta(d, pad + 12, meta_y, when, conf)
+            right = pad + cw - 12
+            if violation:  # chữ kèm màu: không truyền tin chỉ bằng màu viền
+                right -= self._tag(d, right, 58, "VI PHẠM", RED, TEXT) + 6
+            elif violation is False:
+                right -= self._tag(d, right, 58, "ĐÚNG TỐC ĐỘ", GREEN, DARK) + 6
             if is_new:
-                self._tag(d, pad + cw - 12, 58, "MỚI", GREEN, DARK)
+                self._tag(d, right, 58, "MỚI", GREEN if violation is None else TEXT, DARK)
             if conf < LOW_CONF:
-                self._tag(d, pad + cw - 12, 197, "Kiểm tra lại", AMBER, DARK)
+                self._tag(d, pad + cw - 12, meta_y - 9, "Kiểm tra lại", AMBER, DARK)
         hist_y = 40 + hero_h + 26
         rows = max(0, (h - hist_y - 30) // 78)
         older = recent[1:1 + rows]
         if older:
             d.text((pad, hist_y), f"LỊCH SỬ  ·  {self.saved} biển đã lưu", font=self.f_tag, fill=MUTED, anchor="lm")
             y = hist_y + 16
-            for crop, plate, when, conf, _ in older:
-                d.rounded_rectangle((pad, y, pad + cw, y + 68), radius=8, fill=CARD)
+            for crop, plate, when, conf, _, kmh, violation in older:
+                edge = None if violation is None else RED if violation else GREEN
+                d.rounded_rectangle((pad, y, pad + cw, y + 68), radius=8, fill=CARD, outline=edge, width=2)
                 _paste_fit(img, crop, pad + 8, y + 8, 92, 52)
                 d.text((pad + 112, y + 8), plate, font=self.f_plate, fill=TEXT)
                 self._meta(d, pad + 112, y + 46, when, conf)
                 if conf < LOW_CONF:  # góc trên phải của thẻ, không đè lên số %
                     self._tag(d, pad + cw - 8, y + 8, "Kiểm tra lại", AMBER, DARK)
+                elif edge is not None:  # tốc độ ở góc trên phải; "VP" kèm màu đỏ cho xe vi phạm
+                    speed = ("-- km/h" if kmh is None else f"{kmh:.0f} km/h") + (" · VP" if violation else "")
+                    d.text((pad + cw - 10, y + 19), speed, font=self.f_tag, fill=edge, anchor="rm")
                 y += 78
         self._panel_key, self._panel_img = key, np.asarray(img)[:, :, ::-1].copy()
         return self._panel_img
@@ -187,11 +217,13 @@ class Screen:
         d.rounded_rectangle((bx, y - 3, bx + max(6, int(bw * conf)), y + 3), radius=3, fill=conf_color(conf))
         d.text((bx + bw + 8, y), f"{conf:.0%}", font=self.f_small, fill=MUTED, anchor="lm")
 
-    def _tag(self, d: ImageDraw.ImageDraw, right: int, top: int, text: str, bg, fg) -> None:
+    def _tag(self, d: ImageDraw.ImageDraw, right: int, top: int, text: str, bg, fg) -> int:
+        """Nhãn bo góc canh phải tại `right`; trả độ rộng để đặt nhãn kế bên."""
         l, t, r, b = d.textbbox((0, 0), text, font=self.f_tag)
         tw, th = r - l + 12, b - t + 8
         d.rounded_rectangle((right - tw, top, right, top + th), radius=5, fill=bg)
         d.text((right - tw + 6 - l, top + 4 - t), text, font=self.f_tag, fill=fg)
+        return tw
 
 
 def _paste_fit(img: Image.Image, crop, x: int, y: int, bw: int, bh: int) -> None:

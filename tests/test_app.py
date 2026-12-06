@@ -1,17 +1,18 @@
-import csv
 import os
 import subprocess
 import tempfile
 import time
 import unittest
+from contextlib import closing
 from unittest import mock
 
 import numpy as np
 
+import app
 from app import (CloudDetector, camera_kind, list_cameras, open_source, pick_camera, resolve_camera,
                  resolve_source, run_stream)
 from speedlink import ViolationMatcher
-from storage import PlateStore
+from storage import PlateStore, connect
 from ui import Screen
 
 
@@ -174,59 +175,148 @@ class TestRunStream(unittest.TestCase):
 
 
 class OnePlateModel:
+    """Một xe ở khung đầu, biến mất sau `frames` khung (frames=None: không bao giờ biến mất)."""
+
+    def __init__(self, frames=None):
+        self.frames, self.calls = frames, 0
+
     def track(self, frame):
-        return [((20, 20, 100, 50), 1, 0.9)]
+        self.calls += 1
+        return [((20, 20, 100, 50), 1, 0.9)] if self.frames is None or self.calls <= self.frames else []
 
 
 class FixedReader:
+    def __init__(self, text="51A12345"):
+        self.text = text
+
     def read(self, crop):
-        return "51A12345", None
+        return self.text, None
 
 
 class FakeLink:
     """Như SpeedLink nhưng không mở cổng COM; dùng ViolationMatcher thật."""
 
-    def __init__(self, violation_kmh=None):
-        self.limit, self.kmh, self.sent, self.connected = 20, violation_kmh, [], True
-        self._m = ViolationMatcher(5)
+    def __init__(self, kmh=None, violation_kmh=None, wait_s=5):
+        self.limit, self.kmh, self.sent, self.connected = 20, kmh, [], True
+        self._m = ViolationMatcher(wait_s)
         if violation_kmh is not None:
+            self.kmh = violation_kmh
             self._m.violation(violation_kmh, time.time())
 
     def pick(self, candidates, now):
         return self._m.pick(candidates, now)
 
-    def send_plate(self, text):
-        self.sent.append(text)
+    def send_plate(self, text, kmh):
+        self.sent.append((text, kmh))
+
+
+class TwoCarModel:
+    """Xe gần (khung to, track 1) và xe xa (khung nhỏ, track 2) cùng lúc."""
+
+    def track(self, frame):
+        return [((10, 10, 110, 60), 1, 0.9), ((100, 5, 120, 12), 2, 0.9)]
+
+
+class SeqReader:
+    """Đọc ra biển theo cỡ ảnh cắt: ảnh to là xe gần."""
+
+    def read(self, crop):
+        return ("51A12345" if crop.shape[1] > 60 else "30A99999"), None
+
+
+class IdSwitchModel:
+    """Cùng một xe: track 1 ở 10 khung đầu, sau đó tracker đổi sang track 7."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def track(self, frame):
+        self.calls += 1
+        return [((20, 20, 100, 50), 1 if self.calls <= 10 else 7, 0.9)]
 
 
 class TestSpeedMode(unittest.TestCase):
-    def run_with(self, link, tmp):
-        store = PlateStore(tmp, 30)
-        with mock.patch("app.cv2.imshow"), mock.patch("app.cv2.waitKey", return_value=-1), \
-                mock.patch("app.cv2.getWindowProperty", return_value=1), mock.patch("app.setup_window"):
-            run_stream(FakeCam(20), OnePlateModel(), FixedReader(), store, Screen("x"), sync=True, link=link)
-        if not os.path.exists(store.csv_path):
-            return []
-        with open(store.csv_path, encoding="utf-8-sig", newline="") as f:
-            return list(csv.DictReader(f))
+    def run_with(self, link, tmp, model=None, reader=None):
+        """Trả các dòng trong CSDL; self.left_at_save = số khung video còn lại lúc mỗi lần lưu."""
+        store, cam = PlateStore(tmp, 30), FakeCam(40)
+        self.left_at_save = []
+        real_save = store.save
 
-    def test_no_violation_saves_nothing(self):
+        def save(*a, **kw):
+            self.left_at_save.append(cam.n)
+            return real_save(*a, **kw)
+
+        store.save = save
+        with mock.patch("app.cv2.imshow"), mock.patch("app.cv2.waitKey", return_value=-1), \
+                mock.patch("app.cv2.getWindowProperty", return_value=1), mock.patch("app.setup_window"), \
+                mock.patch.object(app.config, "TRACK_TIMEOUT_SECONDS", 0.05):
+            run_stream(cam, model or OnePlateModel(), reader or FixedReader(), store, Screen("x"), sync=True,
+                       link=link)
+        if not os.path.exists(store.db_path):
+            return []
+        with closing(connect(store.db_path)) as conn:
+            return [dict(r) for r in conn.execute("SELECT * FROM luot_xe ORDER BY id")]
+
+    def test_no_violation_is_saved_as_pass_with_speed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            link = FakeLink()
-            self.assertEqual(self.run_with(link, tmp), [])
+            link = FakeLink(kmh=12)
+            rows = self.run_with(link, tmp)
+            self.assertEqual([(r["plate"], r["toc_do_kmh"], r["vi_pham"]) for r in rows], [("51A12345", 12, 0)])
             self.assertEqual(link.sent, [])
 
-    def test_violation_saves_plate_with_speed_and_sends_it(self):
+    def test_pass_saved_when_track_leaves(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = self.run_with(FakeLink(kmh=12), tmp, model=OnePlateModel(frames=8))
+            self.assertEqual(len(rows), 1)
+            self.assertGreater(self.left_at_save[0], 0)  # lưu lúc xe rời hình, khi video còn chạy (không phải lúc thoát)
+
+    def test_speed_goes_to_nearest_car_only(self):
+        # laser chỉ đo xe gần nhất (khung to nhất): xe xa không được gán tốc độ đó
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = self.run_with(FakeLink(kmh=12), tmp, model=TwoCarModel(), reader=SeqReader())
+            speeds = {r["plate"]: r["toc_do_kmh"] for r in rows}
+            self.assertEqual(speeds, {"51A12345": 12, "30A99999": None})
+
+    def test_new_track_id_after_violation_not_saved_as_pass(self):
+        # tracker đổi ID của cùng xe sau khi đã lưu vi phạm: không thêm dòng "không vi phạm" cho xe đó
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = self.run_with(FakeLink(violation_kmh=25), tmp, model=IdSwitchModel())
+            self.assertEqual([(r["plate"], r["vi_pham"]) for r in rows], [("51A12345", 1)])
+
+    def test_violation_saved_once_and_sent(self):
         with tempfile.TemporaryDirectory() as tmp:
             link = FakeLink(violation_kmh=25)
-            rows = self.run_with(link, tmp)
-            self.assertEqual([(r["plate"], r["toc_do_kmh"]) for r in rows], [("51A12345", "25.0")])
-            self.assertEqual(link.sent, ["51A-123.45"])
+            rows = self.run_with(link, tmp, model=OnePlateModel(frames=8))
+            self.assertEqual([(r["plate"], r["toc_do_kmh"], r["vi_pham"]) for r in rows], [("51A12345", 25, 1)])
+            self.assertEqual(link.sent, [("51A-123.45", 25)])
+
+    def test_failed_violation_save_is_retried_never_downgraded(self):
+        # lưu vi phạm lần đầu lỗi (CSDL khoá): khi xe rời hình phải lưu lại là VI PHẠM, không thành "không vi phạm"
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = {"n": 0}
+            real = PlateStore.save
+
+            def flaky(self, *a, **kw):
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    raise OSError("database is locked")
+                return real(self, *a, **kw)
+
+            with mock.patch.object(PlateStore, "save", flaky):
+                rows = self.run_with(FakeLink(violation_kmh=25), tmp, model=OnePlateModel(frames=8))
+            self.assertEqual([(r["plate"], r["toc_do_kmh"], r["vi_pham"]) for r in rows], [("51A12345", 25, 1)])
+
+    def test_violation_without_plate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            link = FakeLink(violation_kmh=25, wait_s=0)
+            rows = self.run_with(link, tmp, reader=FixedReader("???"))  # không đọc được biển nào
+            self.assertEqual(rows, [])
+            self.assertEqual(link.sent, [("Khong doc duoc", 25)])
 
     def test_without_link_saves_as_before(self):
         with tempfile.TemporaryDirectory() as tmp:
             rows = self.run_with(None, tmp)
-            self.assertEqual([(r["plate"], r["toc_do_kmh"]) for r in rows], [("51A12345", "")])
+            self.assertEqual([(r["plate"], r["toc_do_kmh"], r["vi_pham"]) for r in rows], [("51A12345", None, None)])
 
 
 if __name__ == "__main__":

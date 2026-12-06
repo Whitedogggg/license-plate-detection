@@ -16,3 +16,6 @@ datasets/
 
 # model YOLO26 gốc Ultralytics tự tải khi cần
 yolo26n.pt
+
+# ảnh chụp kiểm tra giao diện bằng Playwright (chỉ dùng khi review)
+.playwright-mcp/

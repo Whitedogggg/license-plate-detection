@@ -22,5 +22,7 @@ CLOUD_MAX_WIDTH = 640  # ảnh gửi lên Roboflow thu nhỏ còn rộng tối �
 OCR_PAD = 0.06  # nới khung biển 6% mỗi phía trước khi đọc chữ; đo trên 2 ảnh mẫu: 0% đọc sai cả 2, 6% đúng cả 2
 # Bắn tốc độ (--serial): Arduino LCD của bộ STM32 + TFmini gửi tốc độ, app gửi lại biển của xe vi phạm
 SPEED_LIMIT_KMH = 20
-SERIAL_BAUD = 9600  # Serial.begin(...) của sketch Arduino (USB), khác với 115200 giữa STM32 và Arduino
+SERIAL_BAUD = 115200  # USART2 của STM32 (bản Bienxe2: nối thẳng STM32 qua USB-TTL, không qua Arduino)
 VIOLATION_WAIT_SECONDS = 5  # sau khi vi phạm, chờ tối đa chừng này để đọc được biển
+LOCATION = "Cổng trường (điểm đo mô phỏng)"  # in trên thông báo vi phạm
+WEB_PORT = 8000  # python app.py --web  ->  http://localhost:8000

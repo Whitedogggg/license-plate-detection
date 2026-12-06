@@ -4,17 +4,18 @@ Cầm điện thoại hướng vào xe. Laptop hiện hình từ camera, **khoan
 
 ## Dùng ngay, không cần cài Python
 
-1. Vào trang **[Releases](https://github.com/PhamDoanTrungDuong/license-plate-detection/releases/latest)** và tải file `BienSo-...-windows.zip` ở mục **Assets** (~320 MB).
+1. Vào trang **[Releases](https://github.com/Whitedogggg/license-plate-detection/releases/latest)** và tải file `BienSo-...-windows.zip` ở mục **Assets** (~320 MB).
 2. **Giải nén** (chuột phải → *Extract All*). Không chạy thẳng trong file zip.
 3. Mở **`DOC_TRUOC.txt`** trong thư mục vừa giải nén, làm theo các bước, rồi bấm đúp vào **`BienSo.exe`**.
+   Bắn tốc độ: bấm đúp **`BAN_TOC_DO.bat`** (sửa cổng COM trong file trước). Tra cứu vi phạm: bấm đúp **`TRA_CUU_VI_PHAM.bat`**.
 
 | Cần | Ghi chú |
 |---|---|
-| Windows 10/11 64-bit, trống ~1,5 GB | Không cần Python, không cần mạng |
+| Windows 10/11 64-bit, trống ~2 GB | Không cần Python, không cần mạng |
 | Camera laptop **hoặc** webcam rời cắm USB | Dùng được ngay; mở app là chọn camera theo tên |
 | *hoặc* điện thoại + cáp USB-C | Cài thêm [DroidCam](https://www.dev47apps.com) trên điện thoại và máy tính |
 
-Bản `.exe` đã mang sẵn model biển số, model đọc chữ và thư viện Visual C++ cần thiết. Lần đầu mở, Windows SmartScreen có thể cảnh báo: bấm **More info → Run anyway**.
+Bản `.exe` là **một file duy nhất**, đã mang sẵn model biển số, model đọc chữ và thư viện Visual C++ cần thiết. Mỗi lần mở, app tự giải nén thư viện ra thư mục tạm nên mất khoảng 10–60 giây (tuỳ máy) mới hiện cửa sổ. Lần đầu mở, Windows SmartScreen có thể cảnh báo: bấm **More info → Run anyway**.
 
 ---
 
@@ -40,7 +41,7 @@ Có 2 cách để app biết đâu là biển số:
 Cần Windows và [Python 3.12](https://www.python.org/downloads/), cùng [Git](https://git-scm.com/download/win) để tải code. Mở PowerShell:
 
 ```powershell
-git clone https://github.com/PhamDoanTrungDuong/license-plate-detection.git
+git clone https://github.com/Whitedogggg/license-plate-detection.git
 cd license-plate-detection
 py -3.12 -m venv .venv
 .venv\Scripts\pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
@@ -157,9 +158,9 @@ Rồi chạy **một** trong các lệnh sau (thay `1` bằng số camera ở B�
 
 Cùng một biển số trong 30 giây chỉ được lưu 1 lần.
 
-**Bắn tốc độ** (nối bộ đo STM32 + TFmini Plus qua Arduino LCD): chạy
-`.venv\Scripts\python app.py --serial COM5 --limit 20`. App chỉ lưu biển xe chạy quá ngưỡng và gửi biển đó lên LCD.
-Xem HUONG_DAN.md, Phần 6B.
+**Bắn tốc độ** (nối bộ đo STM32 + TFmini Plus qua USB-TTL): `.venv\Scripts\python app.py --serial COM5 --limit 20`. App lưu mọi xe kèm tốc độ, xe vi phạm viền đỏ, xe đúng tốc độ viền xanh, và gửi biển xe vi phạm lên LCD.
+
+**Tra cứu vi phạm** trên web: `.venv\Scripts\python app.py --web` rồi mở http://localhost:8000. Kết quả dễ đọc nhất ở `output\plates.xlsx`. Xem HUONG_DAN.md, Phần 6B và 6C.
 
 ---
 
@@ -184,7 +185,7 @@ Xem HUONG_DAN.md, Phần 6B.
 .venv\Scripts\pip install pyinstaller
 .venv\Scripts\pyinstaller BienSo.spec --noconfirm
 ```
-Kết quả là thư mục `dist\BienSo\`, gồm `BienSo.exe`, `DOC_TRUOC.txt`, ảnh mẫu và thư mục `_internal`. Nén cả thư mục này thành `.zip` rồi gửi đi; người nhận giải nén ra rồi chạy `BienSo.exe`, không cần cài Python.
+Kết quả là thư mục `dist\BienSo\`, gồm **một file** `BienSo.exe` (kiểu onefile), `DOC_TRUOC.txt`, 2 file `.bat` (bắn tốc độ, tra cứu vi phạm, lấy từ `phat_hanh\`) và ảnh mẫu. Nén cả thư mục này thành `.zip` rồi gửi đi; người nhận giải nén ra rồi chạy `BienSo.exe`, không cần cài Python. Kiểu onefile gọn nhưng mỗi lần mở chậm hơn kiểu thư mục khoảng 30–60 giây (phải giải nén PyTorch).
 - Model tìm biển (`models\plate.pt`) và model đọc chữ (`models\chars.pt`) được đóng gói sẵn, nên chạy được khi không có mạng.
 - Bản `.exe` **không có chế độ cloud** (`--detector roboflow`), vì người nhận không có API key Roboflow.
 - Kết quả ghi vào `output\` ngay cạnh `BienSo.exe`.
@@ -205,7 +206,8 @@ Kết quả là thư mục `dist\BienSo\`, gồm `BienSo.exe`, `DOC_TRUOC.txt`, 
 | `ui.py` | Vẽ giao diện: thanh trạng thái, khung + nhãn biển số, cột "Biển số vừa đọc" |
 | `ocr.py` | Cắt biển số, đọc từng ký tự bằng `chars.pt`, tự xoay biển nghiêng, đảo màu biển xanh |
 | `plate_text.py` | Sửa lỗi đọc nhầm (số 0 đọc thành chữ O, chữ A đọc thành số 4...), kiểm tra đúng định dạng biển VN, bỏ phiếu |
-| `storage.py` | Lưu ảnh và ghi `plates.csv` |
+| `storage.py` | Lưu ảnh, ghi `plates.csv`, CSDL SQLite `bienso.db` và `plates.xlsx` |
+| `web.py` | Trang web tra cứu vi phạm (`--web`) |
 | `train/train_plate.py` | Huấn luyện model ngoài Colab (giống Ô 3 ở Bước 3B) |
 | `datasets/` | Bộ ảnh biển số đã tải sẵn (225 MB) |
 

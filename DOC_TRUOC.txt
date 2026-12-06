@@ -1,175 +1,159 @@
-APP NHẬN DIỆN BIỂN SỐ XE — HƯỚNG DẪN SỬ DỤNG
-=============================================
+APP NHẬN DIỆN BIỂN SỐ XE + BẮN TỐC ĐỘ — HƯỚNG DẪN SỬ DỤNG (bản v1.1.0)
+=========================================================================
 
-App khoanh khung quanh biển số xe trên hình camera, đọc chữ biển số và tự lưu
-vào máy (file Excel + ảnh). Chạy trên Windows, KHÔNG cần cài Python, KHÔNG cần mạng.
+App khoanh khung quanh biển số xe trên hình camera, đọc chữ biển số và tự lưu vào máy
+(file Excel + ảnh). Nối thêm bộ đo tốc độ STM32 + laser TFmini Plus thì app biết xe nào
+chạy quá tốc độ, gửi biển số xe đó lên màn LCD, và có trang web tra cứu vi phạm.
+Chạy trên Windows, KHÔNG cần cài Python, KHÔNG cần mạng.
+
+
+TRONG THƯ MỤC NÀY CÓ GÌ?
+-------------------------
+  BienSo.exe             app (một file duy nhất, đã mang sẵn model và thư viện)
+  BAN_TOC_DO.bat         bấm đúp: chạy chế độ bắn tốc độ (cần nối STM32, xem mục BẮN TỐC ĐỘ)
+  TRA_CUU_VI_PHAM.bat    bấm đúp: mở trang web tra cứu vi phạm
+  samples\               ảnh mẫu để thử khi chưa có camera
+  DOC_TRUOC.txt          file bạn đang đọc
+  output\                (tự tạo ở lần chạy đầu) nơi lưu kết quả
 
 
 CẦN CÓ GÌ?
 ----------
-  - Máy tính Windows 10 hoặc Windows 11, bản 64-bit.
-    (Kiểm tra: Cài đặt > Hệ thống > Giới thiệu > "Loại hệ thống" ghi 64-bit.)
-  - Ổ đĩa còn trống khoảng 1,5 GB.
-  - Ít nhất MỘT camera, dùng loại nào cũng được, mỗi lần mở app tự chọn:
+  - Máy tính Windows 10 hoặc Windows 11, bản 64-bit. Ổ đĩa trống khoảng 2 GB.
+  - Ít nhất MỘT camera, mỗi lần mở app tự chọn:
       a) Camera của laptop: dùng được ngay.
-      b) Webcam rời cắm cổng USB: cắm vào là dùng được, không cần cài driver
-         (xem mục "WEBCAM RỜI" bên dưới).
+      b) Webcam rời cắm cổng USB: cắm vào là dùng được, không cần cài driver.
       c) Camera điện thoại qua cáp USB-C: cần cài app DroidCam (xem BƯỚC 3).
-
-Chỉ cần cài thêm DroidCam nếu dùng camera điện thoại. Ngoài ra không cài gì khác.
+  - (Chỉ khi bắn tốc độ) bộ đo STM32 + TFmini Plus + LCD, nối máy tính qua dây USB-TTL.
 
 
 BƯỚC 1 — GIẢI NÉN (bắt buộc)
 -----------------------------
-  1. Bấm chuột phải vào file .zip vừa tải > "Extract All..." (Giải nén tất cả)
-     > chọn nơi lưu, ví dụ D:\BienSo > bấm Extract.
-  2. Mở thư mục vừa giải nén, phải thấy: BienSo.exe, _internal, samples, DOC_TRUOC.txt
+  Bấm chuột phải vào file .zip vừa tải > "Extract All..." (Giải nén tất cả) > chọn nơi lưu,
+  ví dụ D:\BienSo > Extract. KHÔNG chạy BienSo.exe ngay trong file .zip.
 
-  CHÚ Ý:
-  - KHÔNG chạy BienSo.exe ngay trong file .zip (bấm đúp vào zip rồi mở exe):
-    app sẽ báo lỗi thiếu file. Phải giải nén ra trước.
-  - Giữ nguyên thư mục _internal cạnh BienSo.exe. Không chép riêng mỗi file .exe đi chỗ khác.
-    Muốn mở nhanh: chuột phải BienSo.exe > Show more options > Send to > Desktop (create shortcut).
+  LƯU Ý VỀ TỐC ĐỘ MỞ APP: BienSo.exe là một file gọn, nên MỖI LẦN MỞ app phải tự giải nén
+  thư viện ra thư mục tạm, mất khoảng 10–60 giây tuỳ máy. Cửa sổ đen
+  đứng yên lúc này là bình thường, cứ đợi.
+
+  Lần đầu mở, Windows có thể hiện "Windows protected your PC": bấm "More info" >
+  "Run anyway". (App tự đóng gói nên không có chữ ký số của Microsoft; không phải virus.)
 
 
 BƯỚC 2 — THỬ NHANH BẰNG ẢNH MẪU (chưa cần camera)
 --------------------------------------------------
-  1. Trong thư mục app, bấm vào thanh địa chỉ ở trên cùng của cửa sổ, gõ  cmd  rồi Enter.
-     Một cửa sổ đen hiện ra.
+  1. Trong thư mục app, bấm vào thanh địa chỉ ở trên cùng cửa sổ, gõ  cmd  rồi Enter.
   2. Gõ lệnh sau rồi Enter:
          BienSo.exe --source samples\test_camera
-  3. Lần đầu mất khoảng 20–60 giây để khởi động. Sau đó từng ảnh hiện ra, biển số
-     được khoanh khung và ghi chữ.
+  3. Đợi app mở. Từng ảnh hiện ra, biển số được khoanh khung và ghi chữ.
      Phím bất kỳ: sang ảnh tiếp.   Phím q: thoát.
      Đáp án đúng của từng ảnh: samples\test_camera\DAP_AN.md (mở bằng Notepad).
-
-  Lần đầu mở, Windows có thể hiện "Windows protected your PC":
-     bấm "More info" > "Run anyway". (App tự đóng gói nên không có chữ ký số
-     của Microsoft; đây không phải virus.)
 
 
 BƯỚC 3 — CÀI DROIDCAM (chỉ khi dùng camera điện thoại)
 ------------------------------------------------------
-  Trên điện thoại:
-    - Vào CH Play (Android) hoặc App Store (iPhone), tìm "DroidCam" của Dev47Apps, cài đặt.
-    - Mở app 1 lần, bấm Cho phép khi app xin quyền camera.
-
-  Trên máy tính:
-    - Vào https://www.dev47apps.com > tải bản Windows > cài đặt (Next > Install).
-      Nếu Windows hỏi cài driver thì bấm Install.
-
-  Bật "Gỡ lỗi USB" (chỉ Android, làm 1 lần):
-    - Cài đặt > Thông tin điện thoại > (Samsung: Thông tin phần mềm) >
-      bấm liên tục 7 lần vào "Số hiệu bản tạo" đến khi báo "Bạn đã là nhà phát triển".
-    - Quay lại Cài đặt > Tùy chọn nhà phát triển > bật "Gỡ lỗi USB" > OK.
-  iPhone: không cần bước này, nhưng máy tính phải cài "Apple Devices" hoặc iTunes
-  (tải từ Microsoft Store).
+  Trên điện thoại: vào CH Play / App Store, cài "DroidCam" (Dev47Apps), mở 1 lần, cho phép camera.
+  Trên máy tính: vào https://www.dev47apps.com > tải bản Windows > cài đặt.
+  Android: bật "Gỡ lỗi USB" (Cài đặt > Thông tin điện thoại > bấm 7 lần "Số hiệu bản tạo" >
+  quay lại Tùy chọn nhà phát triển > bật Gỡ lỗi USB).
+  iPhone: máy tính cần cài "Apple Devices" hoặc iTunes (Microsoft Store).
+  Mỗi lần dùng: cắm cáp > mở DroidCam trên điện thoại > trên máy tính mở DroidCam Client >
+  chọn USB > Start, đợi thấy hình.
 
 
-BƯỚC 4 — CHẠY VỚI CAMERA
+BƯỚC 4 — CHẠY VỚI CAMERA (chế độ thường, không đo tốc độ)
+----------------------------------------------------------
+  1. Bấm đúp BienSo.exe. App liệt kê camera kèm TÊN và LOẠI, ví dụ:
+         0: DroidCam Video  (điện thoại)
+         1: Integrated Camera  (camera laptop)
+     Gõ số camera rồi Enter (chỉ nhấn Enter = tự chọn: camera rời > điện thoại > laptop).
+  2. Hướng camera vào biển số, cách 1–3 m, biển thẳng, đủ sáng, GIỮ YÊN 2–3 GIÂY.
+       Khung VÀNG "Đang đọc..."   = đang đọc chữ
+       Khung XANH LÁ có biển số  = đã đọc xong và ĐÃ LƯU
+  3. Phím q hoặc Esc: thoát.   Phím s: chụp lưu ảnh đang thấy.
+
+
+BẮN TỐC ĐỘ (nối bộ đo STM32 + TFmini Plus)
+------------------------------------------
+  Nối dây:  TFmini > STM32 PA10 ;  STM32 USART2 (PA2/PA3) > USB-TTL > máy tính ;
+            STM32 I2C2 (PB10/PB11) > LCD 16x2.
+  1. Cắm USB-TTL vào máy tính. Xem cổng COM: chuột phải nút Start > Device Manager >
+     Ports (COM & LPT), ví dụ "USB-SERIAL CH340 (COM5)".
+     Đóng PuTTY / Serial Monitor nếu đang mở cổng đó (mỗi cổng COM chỉ 1 chương trình dùng).
+  2. Chuột phải BAN_TOC_DO.bat > Edit (hoặc Show more options > Edit) > sửa COM5 thành cổng
+     của bạn, sửa 20 thành ngưỡng km/h muốn dùng (demo trên bàn nên để 2) > lưu > đóng.
+  3. Bấm đúp BAN_TOC_DO.bat, chọn camera như BƯỚC 4.
+
+  Khi chạy:
+    - Góc phải thanh dưới: tốc độ đo được. Chữ xanh = dưới ngưỡng, chữ đỏ "VƯỢT ..." = quá ngưỡng.
+    - App lưu MỌI xe đọc được biển, kèm tốc độ.
+    - Xe vượt ngưỡng: app gửi biển số + tốc độ lên LCD (vd. "51A-123.45,XeViPham,v:26.4 km/h").
+    - Cột phải "BIỂN SỐ MỚI NHẤT":
+          VIỀN ĐỎ + nhãn VI PHẠM       = xe chạy quá tốc độ
+          VIỀN XANH + nhãn ĐÚNG TỐC ĐỘ = xe không vi phạm
+    - Phím v: giả một lần vi phạm để thử (khi chưa có xe chạy thật).
+    - Thanh dưới hiện "MẤT KẾT NỐI STM32": dây USB-TTL bị lỏng/rút. Thoát app, cắm lại, chạy lại.
+    - Báo "Không mở được cổng COM5": sai cổng (app in ra danh sách cổng đang có) hoặc cổng đang
+      bị chương trình khác mở.
+
+
+TRANG WEB TRA CỨU VI PHẠM
 -------------------------
-  Nếu dùng điện thoại:
-    1. Cắm cáp USB-C nối điện thoại với máy tính.
-       Android hỏi "Cho phép gỡ lỗi USB?" > tích "Luôn cho phép" > Cho phép.
-       iPhone hỏi "Tin cậy máy tính này?" > Tin cậy.
-    2. Mở app DroidCam trên điện thoại, để màn hình sáng.
-    3. Trên máy tính mở "DroidCam Client" > chọn biểu tượng USB > bấm Start.
-       Đợi đến khi cửa sổ DroidCam Client hiện hình từ điện thoại.
-
-  Sau đó:
-    4. Bấm đúp vào BienSo.exe. Một cửa sổ đen hiện ra.
-    5. App liệt kê các camera kèm TÊN và LOẠI, ví dụ:
-           Tìm thấy camera:
-              0: DroidCam Video  (điện thoại)
-              1: Integrated Camera  (camera laptop)
-              2: USB2.0 HD UVC WebCam  (camera rời (USB))
-       Gõ số camera muốn dùng rồi Enter. Chỉ nhấn Enter = tự chọn theo thứ tự
-       ưu tiên: camera rời > điện thoại > camera laptop.
-       Số thứ tự có thể đổi giữa các lần cắm, nên luôn nhìn TÊN, đừng nhớ số.
-       Máy chỉ có 1 camera thì app tự chọn, không hỏi.
-    6. Đợi 20–60 giây, cửa sổ app hiện ra:
-         - Thanh trên cùng: model đang dùng, FPS (số hình/giây), số biển "Đã lưu".
-         - Giữa: hình camera, biển số được khoanh khung.
-         - Cột phải "Biển số vừa đọc": 5 biển mới lưu gần nhất.
-    7. Hướng camera vào biển số: cách xe 1–3 m (hoặc 20–40 cm nếu chiếu vào ảnh
-       trên màn hình), biển nằm thẳng, đủ sáng, GIỮ YÊN 2–3 GIÂY.
-         Khung VÀNG "Đang đọc..."      = đang đọc chữ
-         Khung XANH LÁ có biển số     = đã đọc xong và ĐÃ LƯU
-    8. Phím q hoặc Esc: thoát.   Phím s: chụp lưu ảnh đang thấy.
-       App tắt hẳn ngay khi thoát (không chạy ngầm, không tốn RAM). Chỉ khi có LỖI,
-       cửa sổ đen mới giữ lại để bạn đọc, ghi "Nhấn Enter để đóng" > đọc lỗi rồi nhấn Enter.
-
-
-WEBCAM RỜI (cắm USB)
---------------------
-  1. Cắm webcam vào cổng USB, đợi vài giây cho Windows nhận (không cần cài driver).
-  2. Bấm đúp BienSo.exe, chọn dòng có chữ "(camera rời (USB))".
-     Hoặc chạy thẳng không cần chọn:  BienSo.exe --source usb
-     ("usb" là một phần tên webcam; nếu tên webcam không có chữ "usb", dùng một
-      chữ khác trong tên mà app hiện ra, ví dụ --source webcam).
-  3. Gắn webcam cố định (kẹp lên màn hình hoặc giá), hướng thẳng vào chỗ xe dừng,
-     biển số càng thẳng góc càng tốt. Webcam tự lấy nét, không cần chỉnh.
-  4. Khoảng cách dùng tốt (ước tính cho webcam 720p, góc nhìn ~60°):
-       Ô tô biển dài        ~3 – 4,5 m
-       Ô tô biển vuông      ~2 – 3 m
-       Xe máy               ~1 – 1,6 m
-     Xa hơn thì biển nhỏ trong hình, đọc chữ dễ sai.
+  Bấm đúp TRA_CUU_VI_PHAM.bat, đợi app mở, trình duyệt tự mở http://localhost:8000
+  (nếu không tự mở thì gõ địa chỉ này vào Chrome / Edge).
+    - Gõ biển số (có hay không có dấu đều được, vd. 51F12345 hoặc 51F-123.45, hoặc một phần
+      như 51F) > Tra cứu: hiện mọi lần xe đi qua: ngày giờ, tốc độ, ảnh chụp lúc đó.
+    - Để trống > Tra cứu: hiện các vi phạm gần nhất.
+    - Lượt vi phạm có nút "Xem văn bản": thông báo vi phạm khổ A4 có ảnh. Bấm "In / Lưu PDF"
+      (muốn lưu file thì chọn máy in "Microsoft Print to PDF" / "Save as PDF").
+    - Nút "Tải Excel" ở góc trên: tải bảng mọi lượt xe.
+    - Chạy cùng lúc được với app camera: mở BAN_TOC_DO.bat và TRA_CUU_VI_PHAM.bat song song,
+      bấm Tra cứu lại là thấy lượt mới.
+    - Đóng cửa sổ đen của TRA_CUU_VI_PHAM.bat là tắt trang.
+    - Văn bản vi phạm là bản MÔ PHỎNG phục vụ đồ án, không có giá trị pháp lý.
 
 
 KẾT QUẢ LƯU Ở ĐÂU?
 -------------------
-  Thư mục "output" ngay cạnh BienSo.exe (tự tạo ở lần chạy đầu):
-    output\plates.csv   danh sách biển số: ngày, giờ, biển số, độ tin cậy... (mở bằng Excel)
-    output\crops\       ảnh cắt riêng từng biển số
-    output\frames\      ảnh toàn cảnh lúc đọc được
-  - Cùng một biển trong 30 giây chỉ lưu 1 lần.
-  - Đóng Excel trước khi chạy app. Excel đang mở plates.csv thì app không ghi thêm được
-    (app báo "Không ghi được ... đang mở bằng Excel?" và vẫn chạy tiếp).
+  Thư mục "output" ngay cạnh BienSo.exe:
+    output\plates.xlsx   BẢNG EXCEL DỄ ĐỌC: tiêu đề cố định, có bộ lọc, dòng vi phạm tô đỏ,
+                         cột tốc độ / ngưỡng / kết quả, link "Mở ảnh". Mở file này để xem.
+    output\bienso.db     cơ sở dữ liệu cho trang web tra cứu (không cần mở)
+    output\plates.csv    danh sách dạng chữ thô (giữ cho tương thích bản cũ)
+    output\crops\        ảnh cắt riêng từng biển số
+    output\frames\       ảnh toàn cảnh lúc đọc được
+  - Cùng một biển trong 30 giây chỉ lưu 1 lần (vi phạm và không vi phạm tính riêng).
+  - Excel đang mở plates.xlsx thì app không cập nhật được file đó (báo 1 dòng), dữ liệu vẫn
+    được lưu; đóng Excel là lần lưu sau tự cập nhật.
   - Muốn xoá hết kết quả: xoá thư mục output (app tự tạo lại).
 
 
 GẶP LỖI?
 --------
-  Hình camera toàn màu XANH LÁ
-      > DroidCam chưa truyền hình. Trong DroidCam Client chọn File > Exit, mở lại, bấm Start.
-        Vẫn bị: khởi động lại máy tính.
-
-  "Không tìm thấy camera nào"
-      > Chưa cắm webcam / chưa bấm Start trong DroidCam Client. Làm lại BƯỚC 4 mục 1–3.
-
-  "Không mở được camera 1"
-      > Đóng các app đang dùng camera (Zoom, Teams, Camera của Windows) rồi mở lại app.
-
-  "Windows protected your PC"
-      > More info > Run anyway.
-
-  Phần mềm diệt virus chặn hoặc xoá BienSo.exe
-      > Thêm thư mục app vào danh sách ngoại lệ (exclusion) của phần mềm diệt virus.
-        App đóng gói bằng PyInstaller hay bị nhận nhầm như vậy.
-
-  Báo thiếu file .dll (vd. "MSVCP140.dll was not found" / "VCRUNTIME140...dll")
-      > Cài Microsoft Visual C++ Redistributable (miễn phí, của Microsoft):
-        https://aka.ms/vs/17/release/vc_redist.x64.exe  > chạy file > Install > mở lại app.
-
-  Cửa sổ đen hiện chữ lỗi rồi dừng
-      > Chụp màn hình cửa sổ đen gửi người đã chia sẻ app cho bạn.
-
-  Biển số đọc sai 1–2 ký tự
-      > Đưa camera gần hơn, giữ thẳng, đủ sáng, giữ yên lâu hơn.
+  Cửa sổ đen đứng yên lâu sau khi mở      > đang giải nén thư viện (xem BƯỚC 1), đợi tới 2 phút.
+  Hình camera toàn màu XANH LÁ           > DroidCam Client: File > Exit, mở lại, Start.
+  "Không tìm thấy camera nào"            > chưa cắm webcam / chưa Start trong DroidCam Client.
+  "Không mở được camera 1"               > đóng Zoom, Teams, app Camera rồi mở lại.
+  Trang web báo "Cơ sở dữ liệu đang bận" > tải lại trang sau vài giây.
+  "Không mở được cổng 8000"              > trang tra cứu đã mở rồi: vào http://localhost:8000
+  Diệt virus chặn / xoá BienSo.exe       > thêm thư mục app vào danh sách ngoại lệ (exclusion).
+  Thiếu file .dll (MSVCP140.dll...)      > cài https://aka.ms/vs/17/release/vc_redist.x64.exe
+  Biển số đọc sai 1–2 ký tự              > camera gần hơn, thẳng, đủ sáng, giữ yên lâu hơn.
+  Cửa sổ đen hiện lỗi rồi dừng           > chụp màn hình gửi người đã chia sẻ app.
 
   Giới hạn hiện tại: chưa hỗ trợ biển đỏ quân đội; biển xanh nhận diện chưa ổn định.
 
 
 DÙNG NÂNG CAO (gõ trong cửa sổ cmd ở thư mục app)
 --------------------------------------------------
-  BienSo.exe --source usb              chạy luôn với webcam rời (theo một phần tên camera)
-  BienSo.exe --source droid            chạy luôn với điện thoại (DroidCam)
-  BienSo.exe --source integrated       chạy luôn với camera laptop
-  BienSo.exe --source 1                chạy luôn với camera số 1 (số có thể đổi giữa các lần cắm)
-  BienSo.exe --source D:\anh\xe.jpg    nhận diện 1 ảnh
-  BienSo.exe --source D:\anh           nhận diện cả thư mục ảnh
-  BienSo.exe --source D:\video.mp4     nhận diện file video
-  BienSo.exe --conf 0.3                hạ ngưỡng tin cậy (mặc định 0.4) để bắt biển mờ hơn
+  BienSo.exe --source usb                    chạy luôn với webcam rời (theo một phần tên camera)
+  BienSo.exe --source droid                  chạy luôn với điện thoại (DroidCam)
+  BienSo.exe --source D:\anh                 nhận diện cả thư mục ảnh
+  BienSo.exe --source D:\video.mp4           nhận diện file video
+  BienSo.exe --serial COM5 --limit 20        bắn tốc độ (cổng COM, ngưỡng km/h)
+  BienSo.exe --serial COM5 --source droid    bắn tốc độ với camera điện thoại
+  BienSo.exe --web                           trang web tra cứu vi phạm
+  BienSo.exe --conf 0.3                      hạ ngưỡng tin cậy (mặc định 0.4) để bắt biển mờ hơn
 
 
-Mã nguồn và bản mới: https://github.com/PhamDoanTrungDuong/license-plate-detection
+Mã nguồn và bản mới: https://github.com/Whitedogggg/license-plate-detection

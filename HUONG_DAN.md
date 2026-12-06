@@ -2,7 +2,7 @@
 
 Làm xong hướng dẫn này, ní sẽ cầm điện thoại hướng vào xe và laptop **khoanh khung quanh biển số, ghi chữ biển số lên màn hình và tự lưu vào file Excel**.
 
-> 💡 **Chỉ muốn dùng app, không cần sửa code?** Tải bản `.exe` ở trang [Releases](https://github.com/PhamDoanTrungDuong/license-plate-detection/releases/latest), giải nén rồi đọc `DOC_TRUOC.txt` trong đó. Không cần Python, không cần làm theo file này.
+> 💡 **Chỉ muốn dùng app, không cần sửa code?** Tải bản `.exe` ở trang [Releases](https://github.com/Whitedogggg/license-plate-detection/releases/latest), giải nén rồi đọc `DOC_TRUOC.txt` trong đó. Không cần Python, không cần làm theo file này.
 >
 > File này dành cho người **chạy từ mã nguồn**. Đường dẫn `C:\SourceCode\Yolo` là thư mục dự án trên máy gốc; máy khác thì thay bằng thư mục đã `git clone` về, và cài đặt theo *Bước 1* trong `README.md` trước.
 
@@ -239,63 +239,88 @@ App chỉ chốt khi đọc ra **cùng một kết quả 3 lần**, để tránh
 
 ## Phần 6B. *(Không bắt buộc)* Bắn tốc độ với bộ đo STM32 + TFmini Plus
 
-Phần này dùng khi nối app với thiết bị đo tốc độ (STM32 + laser TFmini Plus + Arduino + LCD 16x2), theo repo
-[LiDAR-TFmini-Plus](https://github.com/leduycuong12345/LiDAR-TFmini-Plus).
+Phần này dùng khi nối app với thiết bị đo tốc độ (STM32 + laser TFmini Plus + LCD 16x2) theo repo
+[LiDAR-TFmini-Plus](https://github.com/leduycuong12345/LiDAR-TFmini-Plus). Firmware hiện tại cho STM32 tự lái LCD
+qua I2C2 và nói chuyện thẳng với laptop qua USB-TTL ở cổng USART2.
 
 **Khi nối, app hoạt động như sau:**
-- Xe chạy **quá ngưỡng** (mặc định 20 km/h): app lấy biển của xe gần camera nhất, lưu kèm tốc độ (cột `toc_do_kmh`
-  trong `plates.csv`) và gửi biển xuống LCD. LCD hiện tốc độ ở hàng 1, biển số ở hàng 2 trong 5 giây.
-- Xe **không** vượt ngưỡng: LCD chỉ hiện tốc độ, app không lưu biển nào.
+- App lưu **mọi xe** đọc được biển, kèm tốc độ, vào CSDL `output\bienso.db` và file Excel `output\plates.xlsx`.
+- Xe chạy **quá ngưỡng** (mặc định 20 km/h):
+  - App lấy biển của xe gần camera nhất, lưu lại với kết quả **VI PHẠM**.
+  - App gửi xuống STM32 dòng `51A-123.45,XeViPham,v:26.4 km/h`, rồi STM32 in dòng này lên LCD.
+- Xe **không** vượt ngưỡng:
+  - Khi xe ra khỏi hình, app lưu lại với kết quả **Không vi phạm**, kèm tốc độ lớn nhất đo được lúc xe còn trên
+    hình.
+  - LCD không nhận gì từ app.
+- Khung **"BIỂN SỐ MỚI NHẤT"** bên phải màn hình hiện biển số và tốc độ:
+  - Xe vi phạm: **viền đỏ**, nhãn `VI PHẠM`.
+  - Xe không vi phạm: **viền xanh**, nhãn `ĐÚNG TỐC ĐỘ`.
 
 **Nối dây:**
 
 ```
-TFmini ──► STM32 PA10                     (giữ nguyên như cũ)
-STM32 PB10 (USART3_TX) ──► Arduino D10    (giữ nguyên như cũ)
-STM32 GND ──► Arduino GND                 (bắt buộc chung GND)
-Arduino SDA/SCL (A4/A5) ──► LCD I2C       (giữ nguyên như cũ)
-Arduino cổng USB ──► laptop               ← MỚI: app đọc tốc độ và gửi biển số qua dây này
+TFmini ──► STM32 PA10 (USART1_RX)
+STM32 PA2/PA3 (USART2) ──► USB-TTL ──► laptop   (app đọc tốc độ và gửi biển số qua dây này)
+STM32 PB10/PB11 (I2C2) ──► LCD 16x2 I2C
 ```
 
-**Bước 1. Nạp sketch mới cho Arduino** (code STM32 giữ nguyên, không phải nạp lại)
-1. Mở Arduino IDE, chọn **File > Open**, mở `hardware\arduino_lcd_bien_so\arduino_lcd_bien_so.ino`.
-2. Cần thư viện **LiquidCrystal I2C** (Frank de Brabander), giống sketch cũ.
-3. Chọn đúng board và cổng, bấm **Upload**.
-4. **Đóng Serial Monitor** sau khi nạp xong. Một cổng COM chỉ một chương trình mở được: Serial Monitor đang mở thì
-   app báo `Không mở được cổng ...`.
+**Bước 1. Xem USB-TTL ở cổng COM nào:** mở **Device Manager > Ports (COM & LPT)** (ví dụ `COM5`). Hoặc cứ chạy app
+với một cổng bất kỳ: nếu sai, app tự in ra danh sách cổng đang có. **Đóng PuTTY hay Serial Monitor** đang mở cổng
+đó, vì một cổng COM chỉ một chương trình mở được.
 
-**Bước 2. Xem Arduino ở cổng COM nào:** trong Arduino IDE, xem ở **Tools > Port** (ví dụ `COM5`). Hoặc cứ chạy
-app với một cổng bất kỳ: nếu sai, app tự in ra danh sách cổng đang có.
-
-**Bước 3. Chạy app**
+**Bước 2. Chạy app**
 
 ```powershell
 .venv\Scripts\python app.py --serial COM5 --limit 20
 ```
 
-Bản `.exe`: mở PowerShell trong thư mục `BienSo` rồi chạy `.\BienSo.exe --serial COM5 --limit 20`. Muốn bấm đúp
+Bản `.exe`: bấm đúp **`BAN_TOC_DO.bat`** cạnh `BienSo.exe` (chuột phải > Edit để sửa `COM5` và ngưỡng trước), hoặc mở PowerShell trong thư mục đó rồi chạy `.\BienSo.exe --serial COM5 --limit 20`. Muốn bấm đúp
 cho tiện thì tạo shortcut cho `BienSo.exe`: chuột phải vào shortcut > **Properties**, ô **Target** thêm
 ` --serial COM5 --limit 20` vào sau `BienSo.exe`.
 
 | Tham số | Ý nghĩa |
 |---|---|
-| `--serial COM5` | Cổng COM của Arduino. Bỏ tham số này thì app chạy như bình thường, lưu mọi biển đọc được |
+| `--serial COM5` | Cổng COM của USB-TTL nối STM32. Bỏ tham số này thì app chạy như bình thường: lưu mọi biển, không có tốc độ |
 | `--limit 20` | Ngưỡng tốc độ, đơn vị km/h. Thử ở bàn khó đạt 20 km/h (khoảng 556 cm/s), nên lúc demo có thể hạ xuống, ví dụ `--limit 2` |
-| `--baud 9600` | Phải trùng `USB_BAUD` trong sketch. Mặc định 9600, thường không cần đổi |
+| `--baud 115200` | Phải trùng baud của USART2 bên STM32. Mặc định 115200, thường không cần đổi |
 
 **Khi đang chạy:**
-- Thanh dưới màn hình hiện `Tốc độ: 23 km/h (ngưỡng 20)`.
-- Xe vi phạm: PowerShell in `51A-123.45  VI PHẠM 23 km/h  (đã lưu)`.
+- Góc phải thanh dưới có ô tốc độ:
+  - `-- km/h`: chưa có số đo.
+  - Chữ xanh, ví dụ `12 km/h`: dưới ngưỡng.
+  - Chữ đỏ, ví dụ `VƯỢT 26 km/h`: quá ngưỡng.
+- PowerShell in một dòng cho mỗi xe, ví dụ `51A-123.45  VI PHẠM 26 km/h  (đã lưu)` hoặc
+  `30A-999.99  không vi phạm 12 km/h  (đã lưu)`.
 - Có vi phạm mà trong 5 giây không đọc được biển của **xe gần nhất**: LCD hiện `Khong doc duoc`. App không lấy biển
   của xe khác ở xa hơn, để tránh phạt nhầm.
 - **Phím `v`**: giả một lần vi phạm (ngưỡng + 5 km/h), để thử phần lưu và gửi biển khi chưa có xe chạy thật.
 - Tốc độ tính theo cả hai chiều, xe lại gần (`-`) lẫn ra xa (`+`), vì xe máy chỉ có biển sau.
-- Lúc app mở cổng, Arduino Uno/Nano tự khởi động lại, nên LCD hiện `Cho du lieu...` khoảng 2 giây. Đây là bình thường.
-- Thanh dưới hiện `Tốc độ: -- km/h` mãi, kể cả khi LCD vẫn đổi số: app chưa nhận được dòng tốc độ nào. Kiểm tra
-  đã nạp sketch **mới** chưa (sketch cũ của bạn cũng in ra `RX:` nhưng không nhận biển), và `--baud` có trùng
-  `USB_BAUD` trong sketch không.
-- Rút cáp Arduino giữa chừng: thanh dưới hiện `MẤT KẾT NỐI ARDUINO`, camera vẫn chạy nhưng không lưu biển nữa.
-  Thoát rồi chạy lại để nối lại.
+- Ô tốc độ hiện `-- km/h` mãi: app chưa nhận được dòng tốc độ nào. Kiểm tra lại cổng COM, dây TX/RX/GND, và `--baud`.
+- Rút cáp giữa chừng: thanh dưới hiện `MẤT KẾT NỐI STM32`, camera vẫn chạy nhưng không đo tốc độ nữa. Thoát rồi
+  chạy lại để nối lại.
+
+---
+
+## Phần 6C. Trang web tra cứu vi phạm
+
+Gõ biển số là ra mọi lần xe đó đi qua điểm đo: ngày giờ, tốc độ, ngưỡng, **ảnh chụp lúc đó**. Lượt nào vi phạm thì
+có nút **Xem văn bản**, mở ra thông báo vi phạm khổ A4 có ảnh, bấm **In / Lưu PDF** để in hoặc lưu file PDF.
+
+```powershell
+.venv\Scripts\python app.py --web
+```
+
+Bản `.exe`: bấm đúp **`TRA_CUU_VI_PHAM.bat`**, hoặc chạy `.\BienSo.exe --web`. Trình duyệt tự mở `http://localhost:8000`; nếu không thấy mở thì tự gõ địa chỉ
+này. Muốn tắt trang thì nhấn `Ctrl+C` trong cửa sổ PowerShell.
+
+- Trang web và app camera chạy **cùng lúc** được: mở 2 cửa sổ PowerShell, một cái chạy `--serial`, một cái chạy
+  `--web`. Bấm **Tra cứu** lại là thấy lượt mới.
+- Gõ biển có hay không có dấu đều được: `51F12345`, `51f-123.45`, hoặc một phần như `51F`.
+- Để trống rồi bấm **Tra cứu** thì trang hiện 20 vi phạm gần nhất.
+- Nút **Tải Excel** ở góc trên tải file Excel mới nhất.
+- Trang chỉ mở được trên chính máy này (`localhost`), máy khác trong mạng không vào được.
+- Văn bản vi phạm ghi rõ **"Văn bản mô phỏng phục vụ đồ án"** và không ghi mức tiền phạt. Địa điểm in trên văn bản
+  sửa ở `LOCATION` trong `config.py`.
 
 ---
 
@@ -305,14 +330,19 @@ Mọi kết quả nằm trong thư mục `C:\SourceCode\Yolo\output`:
 
 | Ở đâu | Có gì | Mở bằng lệnh |
 |---|---|---|
-| `output\plates.csv` | Danh sách biển số: ngày (cột `ngay`), giờ (cột `gio`), biển số, độ tin cậy, đường dẫn ảnh | `start output\plates.csv` |
+| `output\plates.xlsx` | **Bảng Excel dễ đọc**: tiêu đề cố định, có bộ lọc, dòng vi phạm tô đỏ, cột tốc độ, ngưỡng, kết quả, link mở ảnh | `start output\plates.xlsx` |
+| `output\bienso.db` | CSDL SQLite, nguồn dữ liệu của trang web tra cứu (Phần 6C) | mở bằng trang web |
+| `output\plates.csv` | Danh sách biển số dạng chữ thô, giữ cho tương thích bản cũ | `start output\plates.csv` |
 | `output\crops\` | Ảnh cắt riêng từng biển số | `start output\crops` |
 | `output\frames\` | Ảnh toàn cảnh lúc đọc được | `start output\frames` |
 
-- Cùng một biển số trong **30 giây** chỉ lưu 1 lần, nên giữ camera lâu cũng không bị lưu trùng.
-- Cột `toc_do_kmh` chỉ có số khi chạy kèm `--serial` (Phần 6B). Lần đầu chạy bản có cột này, `plates.csv` cũ được
-  đổi tên thành `plates_cu_<ngày giờ>.csv` để giữ lại, rồi app tạo `plates.csv` mới.
-- ⚠️ **Đóng Excel trước khi chạy app.** Khi Excel đang mở `plates.csv`, app không ghi được: PowerShell hiện `⚠ Không ghi được ... (đang mở bằng Excel?)` và biển đó **không được lưu** (app vẫn chạy tiếp). Đóng Excel là các biển sau lưu bình thường.
+- Cùng một biển số trong **30 giây** chỉ lưu 1 lần, nên giữ camera lâu cũng không bị lưu trùng. Lượt vi phạm và lượt
+  không vi phạm tính riêng: xe vừa đi qua bình thường mà vi phạm ngay sau đó vẫn được lưu.
+- `plates.xlsx` được tạo lại sau mỗi lần lưu. Khi Excel đang mở file này, PowerShell báo
+  `⚠ Không cập nhật được ... plates.xlsx` một lần; dữ liệu vẫn nằm trong CSDL và CSV, đóng Excel là lần lưu sau tự
+  cập nhật.
+- Khi Excel đang mở `plates.csv`, PowerShell hiện `⚠ Không ghi được ... plates.csv`: biển đó **vẫn được lưu** vào
+  `bienso.db` và `plates.xlsx`, chỉ thiếu một dòng trong file CSV. Nên xem bằng `plates.xlsx` thay cho `plates.csv`.
 - Muốn xóa hết kết quả cũ thì xóa thư mục `output`. App tự tạo lại ở lần chạy sau.
 
 ---
@@ -437,7 +467,7 @@ files.download("runs/detect/train/weights/best.pt")
 | `Chưa có model biển số ...plate.pt` | Thiếu file `models\plate.pt`: tải lại dự án từ GitHub, hoặc làm Phần 8 |
 | `The function is not implemented. Rebuild the library with Windows...` | Thư viện hiển thị bị cài nhầm bản (thường do cài thêm gói `roboflow`). Chạy 2 lệnh: `.venv\Scripts\pip uninstall -y opencv-python-headless opencv-python` rồi `.venv\Scripts\pip install --no-deps opencv-python==4.12.0.88` |
 | `is not recognized` / `không được nhận dạng` | Đang đứng sai thư mục, làm lại Phần 1 |
-| `⚠ Không ghi được ... plates.csv (đang mở bằng Excel?)` | Đóng Excel. App vẫn chạy, biển đọc được sau đó sẽ lưu bình thường; biển vừa báo thì đưa camera ra rồi hướng lại để đọc lại |
+| `⚠ Không ghi được ... plates.csv (đang mở bằng Excel?)` | Đóng Excel. Biển đó vẫn đã lưu vào `bienso.db` và `plates.xlsx`; chỉ file CSV thiếu một dòng |
 | Khung vàng mãi, không ra chữ | Lại gần hơn, giữ thẳng, đủ sáng, tránh lóa đèn. Biển bẩn hoặc mờ sẽ khó đọc |
 | Ra chữ nhưng sai 1–2 ký tự | Phần đọc chữ chưa thật chuẩn với kiểu chữ biển số VN. Giữ camera lâu hơn và thẳng hơn |
 | Cửa sổ camera không hiện | Có thể đang nằm sau PowerShell, bấm biểu tượng Python trên Taskbar |

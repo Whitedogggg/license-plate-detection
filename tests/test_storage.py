@@ -1,14 +1,17 @@
 import csv
 import os
 import re
+import sqlite3
 import tempfile
 import time
 import unittest
+from contextlib import closing
 from unittest import mock
 
 import numpy as np
 
-from storage import PlateStore
+import storage
+from storage import PlateStore, connect, find, get, recent_violations, summary
 
 
 class TestStorage(unittest.TestCase):
@@ -71,14 +74,61 @@ class TestStorage(unittest.TestCase):
             self.assertTrue(PlateStore(out, 30).save("51F12345", img, img, 0.9, now=1))
             self.assertEqual(len(os.listdir(os.path.join(out, "crops"))), 1)
 
-    def test_csv_locked_by_excel_does_not_crash(self):
+    def test_csv_locked_by_excel_still_saves_to_db(self):
+        # CSDL là nguồn chính (web + Excel): Excel khoá plates.csv chỉ làm lỡ một dòng CSV, lượt xe vẫn được lưu
         with tempfile.TemporaryDirectory() as tmp:
             s = PlateStore(tmp, 30)
             img = np.zeros((10, 10, 3), np.uint8)
             with mock.patch("storage.open", side_effect=PermissionError("locked"), create=True):
-                self.assertFalse(s.save("51F12345", img, img, 0.9, now=1000))
-            self.assertEqual(os.listdir(os.path.join(tmp, "crops")), [])  # không để lại ảnh lẻ không có dòng CSV
-            self.assertTrue(s.save("51F12345", img, img, 0.9, now=1001))  # đóng Excel xong lưu lại được ngay
+                self.assertTrue(s.save("51F12345", img, img, 0.9, now=1000))
+            with closing(connect(s.db_path)) as conn:
+                self.assertEqual(len(find(conn, "51F")), 1)
+            self.assertEqual(len(os.listdir(os.path.join(tmp, "crops"))), 1)
+
+    def test_db_error_leaves_no_orphan_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s = PlateStore(tmp, 30)
+            img = np.zeros((10, 10, 3), np.uint8)
+            with mock.patch("storage.connect", side_effect=sqlite3.OperationalError("database is locked")):
+                with self.assertRaises(sqlite3.OperationalError):
+                    s.save("51F12345", img, img, 0.9, now=1000)
+            self.assertEqual(os.listdir(os.path.join(tmp, "crops")), [])  # không để ảnh mồ côi
+            self.assertFalse(os.path.exists(s.csv_path))  # CSV không lệch với CSDL
+            self.assertTrue(s.save("51F12345", img, img, 0.9, now=1001))  # hết khoá là lưu lại được ngay
+
+    def test_image_write_error_leaves_no_orphan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s = PlateStore(tmp, 30)
+            img = np.zeros((10, 10, 3), np.uint8)
+            real = storage.imwrite
+            n = {"i": 0}
+
+            def second_fails(path, im):  # ảnh biển ghi xong, ảnh toàn cảnh lỗi (đĩa đầy)
+                n["i"] += 1
+                if n["i"] == 2:
+                    raise OSError("No space left on device")
+                return real(path, im)
+
+            with mock.patch("storage.imwrite", second_fails), self.assertRaises(OSError):
+                s.save("51F12345", img, img, 0.9, now=1000)
+            self.assertEqual(os.listdir(os.path.join(tmp, "crops")), [])
+
+    def test_xlsx_any_error_does_not_fail_saved_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s = PlateStore(tmp, 30)
+            img = np.zeros((10, 10, 3), np.uint8)
+            with mock.patch("storage.export_xlsx", side_effect=ValueError("dữ liệu lạ")):
+                self.assertTrue(s.save("51F12345", img, img, 0.9, now=1000))
+
+    def test_summary_counts_beyond_list_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s = PlateStore(tmp, 0)  # không chống trùng: lưu 3 lượt liền
+            img = np.zeros((10, 10, 3), np.uint8)
+            for i, (k, v) in enumerate([(25, True), (12, False), (30, True)]):
+                s.save("51F12345", img, img, 0.9, now=1000 + i, speed_kmh=k, limit_kmh=20, violation=v)
+            with closing(connect(s.db_path)) as conn:
+                self.assertEqual(len(find(conn, "51F", limit=1)), 1)
+                self.assertEqual(tuple(summary(conn, "51F")), (3, 2, 30))
 
     def test_display_uses_top_row_length(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -86,6 +136,61 @@ class TestStorage(unittest.TestCase):
             PlateStore(tmp, 30).save("29X62566", img, img, 0.9, now=1, top_len=4)
             with open(os.path.join(tmp, "plates.csv"), encoding="utf-8-sig", newline="") as f:
                 self.assertEqual(next(csv.DictReader(f))["display"], "29X6-2566")
+
+    def test_db_rows_relative_paths_and_find(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            img = np.zeros((10, 10, 3), np.uint8)
+            s = PlateStore(tmp, 30)
+            s.save("51F12345", img, img, 0.9, now=1000, speed_kmh=25.04, limit_kmh=20, violation=True)
+            s.save("30A99999", img, img, 0.8, now=1001, speed_kmh=12, limit_kmh=20, violation=False)
+            s.save("29A00003", img, img, 0.7, now=1002)  # không đo tốc độ
+            with closing(connect(s.db_path)) as conn:
+                hit = find(conn, "51f-123.45")  # gõ thường, có dấu
+                self.assertEqual([r["plate"] for r in hit], ["51F12345"])
+                self.assertEqual((hit[0]["toc_do_kmh"], hit[0]["nguong_kmh"], hit[0]["vi_pham"]), (25.04, 20, 1))
+                self.assertFalse(os.path.isabs(hit[0]["crop_path"]))
+                self.assertTrue(os.path.isfile(os.path.join(tmp, hit[0]["crop_path"])))
+                self.assertEqual([r["plate"] for r in find(conn, "A")], ["29A00003", "30A99999"])  # mới nhất trước
+                self.assertEqual(find(conn, "%_'"), [])  # ký tự lạ bị bỏ: không lọt vào LIKE
+                self.assertEqual([r["plate"] for r in recent_violations(conn)], ["51F12345"])
+                self.assertIsNone(get(conn, 999))
+                self.assertIsNone(get(conn, 3)["vi_pham"])  # không đo tốc độ: không phải "không vi phạm"
+
+    def test_violation_not_blocked_by_earlier_pass(self):
+        # cùng xe vừa lưu lượt "không vi phạm" (xe trước đó), 10 s sau vi phạm: vẫn phải lưu vi phạm
+        with tempfile.TemporaryDirectory() as tmp:
+            img = np.zeros((10, 10, 3), np.uint8)
+            s = PlateStore(tmp, 30)
+            self.assertTrue(s.save("51F12345", img, img, 0.9, now=1000, speed_kmh=10, limit_kmh=20, violation=False))
+            self.assertTrue(s.save("51F12345", img, img, 0.9, now=1010, speed_kmh=30, limit_kmh=20, violation=True))
+            self.assertFalse(s.save("51F12345", img, img, 0.9, now=1020, speed_kmh=31, limit_kmh=20, violation=True))
+
+    def test_xlsx_styled(self):
+        import openpyxl
+        with tempfile.TemporaryDirectory() as tmp:
+            img = np.zeros((10, 10, 3), np.uint8)
+            s = PlateStore(tmp, 30)
+            s.save("51F12345", img, img, 0.9, now=1000, speed_kmh=25, limit_kmh=20, violation=True)
+            s.save("30A99999", img, img, 0.8, now=1001, speed_kmh=12, limit_kmh=20, violation=False)
+            ws = openpyxl.load_workbook(s.xlsx_path).active
+            header = [c.value for c in ws[1]]
+            self.assertIn("Biển số", header)
+            self.assertTrue(ws["A1"].font.bold)
+            self.assertEqual(ws.freeze_panes, "A2")
+            plates = {ws.cell(r, header.index("Biển số") + 1).value: r for r in (2, 3)}
+            red_row, ok_row = plates["51F-123.45"], plates["30A-999.99"]
+            self.assertEqual(ws.cell(red_row, 1).fill.fgColor.rgb[-6:], "FEE2E2")
+            self.assertNotEqual(ws.cell(ok_row, 1).fill.fgColor.rgb[-6:], "FEE2E2")
+            self.assertEqual(ws.cell(red_row, header.index("Kết quả") + 1).value, "VI PHẠM")
+
+    def test_xlsx_locked_does_not_lose_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            img = np.zeros((10, 10, 3), np.uint8)
+            s = PlateStore(tmp, 30)
+            with mock.patch("storage.os.replace", side_effect=PermissionError("Excel đang mở")):
+                self.assertTrue(s.save("51F12345", img, img, 0.9, now=1000))
+            with closing(connect(s.db_path)) as conn:
+                self.assertEqual(len(find(conn, "51F")), 1)  # CSDL vẫn có, chỉ Excel chưa cập nhật
 
     def test_rejects_unsafe_plate(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -100,15 +100,15 @@ class TestSpeedLink(unittest.TestCase):
 
     def test_send_plate_truncates(self):
         with mock.patch.object(self.link.port, "write") as w:
-            self.link.send_plate("59-X1 123.45 rất dài quá")
-        w.assert_called_once_with(b"PLATE:59-X1 123.45 r?t\n")
+            self.link.send_plate("59-X1 123.45 rất dài quá", 23.44)
+        w.assert_called_once_with(b"59-X1 123.45 r?t,XeViPham,v:23.4 km/h \n")
 
     def test_unplug_stops_quietly(self):
         with mock.patch.object(self.link.port, "readline", side_effect=serial.SerialException("unplugged")):
             self.assertTrue(wait_for(lambda: not self.link._thread.is_alive()))
         self.assertFalse(self.link.connected)
         self.assertIsNone(self.link.kmh)  # không hiện mãi tốc độ cũ như thể còn nối
-        self.link.send_plate("51A12345")  # cổng hỏng: chỉ báo, không ném lỗi
+        self.link.send_plate("51A12345", 25)  # cổng hỏng: chỉ báo, không ném lỗi
 
 
 class TestOpen(unittest.TestCase):

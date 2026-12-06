@@ -3,12 +3,14 @@
 Chạy:  python app.py                    (hiện danh sách camera để chọn)
        python app.py --source usb       (chọn camera theo một phần tên: usb, droid, integrated...)
        python app.py --source samples/  (thư mục ảnh, phím bất kỳ để sang ảnh kế)
-       python app.py --serial COM5 --limit 20  (bắn tốc độ: chỉ lưu biển xe vi phạm, gửi biển lên LCD Arduino)
+       python app.py --serial COM5 --limit 20  (bắn tốc độ: lưu mọi xe kèm tốc độ, gửi biển xe vi phạm lên LCD)
+       python app.py --web              (trang web tra cứu vi phạm: http://localhost:8000)
 Phím:  q / Esc thoát, s lưu tay ảnh toàn khung, v giả một lần vi phạm (khi --serial).
 """
 import argparse
 import os
 import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -99,11 +101,13 @@ def read_plate(frame, xyxy, reader: CharReader):
     return crop, text, top_len, is_valid(text, top_len)
 
 
-def save_plate(store: PlateStore, screen: Screen, plate: str, top_len, crop, frame, conf: float, kmh=None) -> bool:
-    """Lưu vào CSV + ảnh và hiện lên cột "Biển số vừa đọc"; False nếu trùng hoặc không ghi được."""
-    if not store.save(plate, crop, frame, conf, top_len=top_len, speed_kmh=kmh):
+def save_plate(store: PlateStore, screen: Screen, plate: str, top_len, crop, frame, conf: float, kmh=None,
+               limit=None, violation=None) -> bool:
+    """Lưu (CSV + CSDL + Excel + ảnh) và hiện lên cột "Biển số mới nhất"; False nếu trùng hoặc không ghi được.
+    violation: True/False khi có đo tốc độ (--serial), None khi không."""
+    if not store.save(plate, crop, frame, conf, top_len=top_len, speed_kmh=kmh, limit_kmh=limit, violation=violation):
         return False
-    screen.add_saved(crop, format_plate(plate, top_len), conf)
+    screen.add_saved(crop, format_plate(plate, top_len), conf, kmh=kmh, violation=violation)
     return True
 
 
@@ -143,27 +147,63 @@ def run_images(folder: str, model, reader: CharReader, store: PlateStore, screen
 
 def run_stream(cap: cv2.VideoCapture, model, reader: CharReader, store: PlateStore, screen: Screen,
                read_every: int = 2, sync: bool = False, camera: str = "", link=None) -> None:
-    """link (SpeedLink, khi --serial): chỉ lưu biển của xe vi phạm tốc độ và gửi biển đó xuống LCD."""
+    """link (SpeedLink, khi --serial): lưu mọi xe đọc được biển kèm tốc độ. Xe vi phạm lưu ngay khi được chọn và gửi
+    biển xuống LCD; xe không vi phạm lưu khi rời khỏi hình (hoặc khi thoát app)."""
     voter = Voter()
     last_seen: dict[int, float] = {}
     top_lens: dict[int, int | None] = {}  # độ dài dòng trên của lần đọc gần nhất mỗi track, để hiển thị biển 2 dòng
-    shots: dict[int, tuple] = {}  # --serial: ảnh lúc chốt biển của mỗi track, chờ có vi phạm mới lưu
+    shots: dict[int, tuple] = {}  # --serial: ảnh lúc chốt biển của mỗi track, chờ biết vi phạm hay không mới lưu
+    pass_kmh: dict[int, float] = {}  # --serial: tốc độ lớn nhất KHÔNG vượt ngưỡng đo được khi xe còn trên hình
+    done: set[int] = set()  # --serial: track đã lưu (vi phạm), không lưu thêm lượt "không vi phạm"
+    failed_viol: dict[int, float] = {}  # --serial: lưu vi phạm bị lỗi -> khi xe rời hình thử lại, không hạ cấp
     processed = 0
+
+    def save_logged(shot_info: tuple, kmh, violation: bool) -> bool:
+        plate, top_len, crop, shot, conf = shot_info
+        shown = format_plate(plate, top_len)
+        dup = store.recently_saved(plate, violation)
+        saved = save_plate(store, screen, plate, top_len, crop, shot, conf, kmh, link.limit, violation)
+        note = "đã lưu" if saved else "biển này đã lưu trong 30 s trước" if dup else "CHƯA LƯU ĐƯỢC, xem ⚠ ở trên"
+        speed = "-- km/h" if kmh is None else f"{kmh:.0f} km/h"
+        print(f"{time.strftime('%H:%M:%S')}  {shown}  {'VI PHẠM' if violation else 'không vi phạm'} {speed}  ({note})")
+        return saved
 
     def handle_violation(picked) -> None:
         best, kmh = picked
-        clock = time.strftime("%H:%M:%S")
         if best is None:
-            print(f"{clock}  VI PHẠM {kmh:.0f} km/h nhưng không đọc được biển")
-            link.send_plate("Khong doc duoc")
+            print(f"{time.strftime('%H:%M:%S')}  VI PHẠM {kmh:.0f} km/h nhưng không đọc được biển")
+            link.send_plate("Khong doc duoc", kmh)
             return
-        plate, top_len, crop, shot, conf = shots[best[2]]
-        shown = format_plate(plate, top_len)
-        link.send_plate(shown)  # gửi LCD trước: lưu có lỗi (đầy đĩa...) thì LCD vẫn hiện biển
-        dup = time.time() - store.last_saved.get(plate, float("-inf")) < store.dedupe
-        saved = save_plate(store, screen, plate, top_len, crop, shot, conf, kmh)
-        note = "đã lưu" if saved else "biển này đã lưu trong 30 s trước" if dup else "CHƯA LƯU ĐƯỢC, xem ⚠ ở trên"
-        print(f"{clock}  {shown}  VI PHẠM {kmh:.0f} km/h  ({note})")
+        tid = best[2]
+        if tid in done:  # cùng xe, lần đo vượt ngưỡng tiếp theo (cách ~0,84 s): đã lưu và LCD đang hiện biển
+            return
+        plate, top_len = shots[tid][:2]
+        link.send_plate(format_plate(plate, top_len), kmh)  # gửi LCD trước: lưu có lỗi (đầy đĩa...) LCD vẫn hiện biển
+        try:
+            save_logged(shots[tid], kmh, True)
+            done.add(tid)  # chỉ khi lưu được: lỗi thì lần đo vượt ngưỡng sau (~0,84 s) của cùng xe thử lưu lại
+        except Exception as e:
+            failed_viol[tid] = max(kmh, failed_viol.get(tid, 0.0))
+            print(f"⚠ LỖI LƯU vi phạm {format_plate(plate, top_len)} {kmh:.0f} km/h: {e} (sẽ thử lại khi xe rời hình)")
+
+    def save_leaving(shot_info: tuple, kmh, viol_kmh) -> None:
+        """Xe rời hình (hoặc thoát app) mà chưa lưu: vi phạm từng lưu lỗi thì lưu lại là VI PHẠM, không thì lượt thường."""
+        if viol_kmh is None:
+            return save_pass(shot_info, kmh)
+        try:
+            save_logged(shot_info, viol_kmh, True)
+        except Exception as e:
+            print(f"⚠ LỖI LƯU vi phạm {format_plate(shot_info[0], shot_info[1])} {viol_kmh:.0f} km/h lần 2: {e}. "
+                  "Lượt vi phạm này CHƯA được lưu.")
+
+    def save_pass(shot_info: tuple, kmh) -> None:
+        """Xe rời hình mà chưa bị bắt vi phạm: lưu lượt "không vi phạm"."""
+        if store.recently_saved(shot_info[0], True):  # tracker đổi ID của xe vừa bị lưu vi phạm: không lưu thêm
+            return
+        try:  # laser chưa đo được xe này lần nào: ghi "Không đo", không khẳng định là "Không vi phạm"
+            save_logged(shot_info, kmh, None if kmh is None else False)
+        except Exception as e:  # lỗi ghi đĩa/CSDL: báo, không làm hỏng khung đang xử lý hay việc thoát app
+            print(f"⚠ Không lưu được lượt xe {format_plate(shot_info[0], shot_info[1])}: {e}")
 
     def process(frame):
         """Phát hiện + đọc chữ một khung (chạy ở luồng nền). Trả [(box, nhãn, màu)] để vẽ."""
@@ -192,13 +232,25 @@ def run_stream(cap: cv2.VideoCapture, model, reader: CharReader, store: PlateSto
             candidates.append(((box[2] - box[0]) * (box[3] - box[1]), tid in shots, tid))
             label = format_plate(plate, top_lens.get(tid)) if plate else "Đang đọc..."
             drawn.append((box, label, plate is not None))
-        if link is not None and (picked := link.pick(candidates, now)):
-            handle_violation(picked)
+        if link is not None:
+            # laser chỉ đo xe gần nhất (khung to nhất); số đo vượt ngưỡng thuộc về lượt vi phạm (matcher chọn)
+            kmh = link.kmh  # đọc 1 lần: luồng đọc cổng COM có thể đổi giá trị giữa chừng
+            # 0 cm/s = STM32 không thấy vật hoặc vật đứng yên: không phải tốc độ của xe
+            if candidates and kmh is not None and 0 < kmh <= link.limit:
+                nearest = max(candidates)[2]
+                pass_kmh[nearest] = max(pass_kmh.get(nearest, 0.0), kmh)
+            if picked := link.pick(candidates, now):
+                handle_violation(picked)
         for tid in [t for t, seen in last_seen.items() if now - seen > config.TRACK_TIMEOUT_SECONDS]:
+            # dọn track trước rồi mới lưu: lưu lỗi (đầy đĩa...) không làm kẹt track và lưu lặp ở mọi khung sau
+            shot, kmh, saved = shots.pop(tid, None), pass_kmh.pop(tid, None), tid in done
+            viol_kmh = failed_viol.pop(tid, None)
             voter.forget(tid)
             del last_seen[tid]
             top_lens.pop(tid, None)
-            shots.pop(tid, None)
+            done.discard(tid)
+            if link is not None and shot is not None and not saved:
+                save_leaving(shot, kmh, viol_kmh)
         return drawn
 
     # Camera: nhận diện ở luồng nền để hình không đứng chờ cloud (~0.3–0.6 s/khung); khung vẽ là kết quả mới nhất.
@@ -218,6 +270,7 @@ def run_stream(cap: cv2.VideoCapture, model, reader: CharReader, store: PlateSto
                 if job is not None:
                     try:
                         drawn = job.result()
+                        last_error = ""  # hết lỗi: lần sau lỗi giống hệt vẫn được báo lại
                     except Exception as e:  # mất mạng chốc lát khi dùng cloud: báo rồi thử lại ở khung sau, không tắt app
                         error_until = now + 3  # thanh trên báo "LỖI NHẬN DIỆN" thêm 3 s, không ghi "TRỰC TIẾP" khi đang hỏng
                         if str(e) != last_error:
@@ -228,11 +281,19 @@ def run_stream(cap: cv2.VideoCapture, model, reader: CharReader, store: PlateSto
                     drawn, job = job.result(), None
             fps = 0.9 * fps + 0.1 / max(now - t_prev, 1e-6)
             t_prev = now
-            speed = "" if link is None else ("MẤT KẾT NỐI ARDUINO   ·   " if not link.connected else
-                     f"Tốc độ: {'--' if link.kmh is None else f'{link.kmh:.0f}'} km/h (ngưỡng {link.limit:g})   ·   ")
+            speed = None
+            if link is not None:
+                if not link.connected:
+                    speed = ("MẤT KẾT NỐI STM32", "error")
+                elif link.kmh is None:
+                    speed = (f"-- km/h  (ngưỡng {link.limit:g})", "idle")
+                elif link.kmh > link.limit:
+                    speed = (f"VƯỢT {link.kmh:.0f} km/h  (ngưỡng {link.limit:g})", "bad")
+                else:
+                    speed = (f"{link.kmh:.0f} km/h  (ngưỡng {link.limit:g})", "ok")
             canvas = screen.render(frame, drawn, fps, state="error" if now < error_until else "live",
-                                   info=speed + (f"Camera: {camera}   ·   " if camera else "")
-                                   + f"Lưu tại: {config.OUTPUT_DIR}")
+                                   info=(f"Camera: {camera}   ·   " if camera else "") + f"Lưu tại: {config.OUTPUT_DIR}",
+                                   speed=speed)
             if not window_ready:
                 setup_window(WINDOW, canvas.shape[1], canvas.shape[0])
                 window_ready = True
@@ -249,6 +310,10 @@ def run_stream(cap: cv2.VideoCapture, model, reader: CharReader, store: PlateSto
                 link.report(link.limit + 5, time.time())
     finally:
         pool.shutdown(wait=True)  # chờ khung đang xử lý xong để không bỏ dở việc ghi CSV
+        if link is not None:  # thoát app khi xe còn trên hình: vẫn lưu lượt "không vi phạm" của các xe đó
+            for tid, shot in shots.items():
+                if tid not in done:
+                    save_leaving(shot, pass_kmh.get(tid), failed_viol.get(tid))
 
 
 # Camera theo đúng thứ tự chỉ số OpenCV MSMF (đo 2026-11-26: thứ tự này đổi giữa các lần cắm, lúc 0 là camera
@@ -354,10 +419,16 @@ def main() -> None:
     ap.add_argument("--conf", type=float, default=config.CONF)
     ap.add_argument("--model", default=None, help="đường dẫn .pt (local) hoặc model id (roboflow)")
     ap.add_argument("--serial", default=None,
-                    help="cổng COM của Arduino LCD bộ đo tốc độ (vd. COM5): chỉ lưu biển xe chạy quá --limit")
+                    help="cổng COM nối STM32 bộ đo tốc độ (vd. COM5): lưu mọi xe kèm tốc độ, xe chạy quá --limit là vi phạm")
     ap.add_argument("--baud", type=int, default=config.SERIAL_BAUD)
     ap.add_argument("--limit", type=float, default=config.SPEED_LIMIT_KMH, help="ngưỡng tốc độ, km/h")
+    ap.add_argument("--web", action="store_true", help="mở trang web tra cứu vi phạm (http://localhost:8000)")
     args = ap.parse_args()
+    if args.web:
+        from web import serve
+
+        serve(config.OUTPUT_DIR, config.WEB_PORT)
+        return
     config.CONF = args.conf
     is_path = args.source is not None and os.path.exists(args.source)
     args.source, camera = resolve_source(args.source, [] if is_path else list_cameras())
@@ -376,12 +447,13 @@ def main() -> None:
         raise SystemExit("--serial cần camera hoặc video, không dùng với ảnh")
     link = None
     if args.serial:
+        print("Bắt đầu thử kết nối  STM32 ..........")
         try:  # chỉ cần pyserial khi bắn tốc độ: máy cài theo requirements cũ vẫn chạy được chế độ thường
             from speedlink import SpeedLink
         except ImportError:
             raise SystemExit("Thiếu thư viện pyserial. Chạy: .venv\\Scripts\\python -m pip install pyserial")
         link = SpeedLink(args.serial, args.baud, args.limit, config.VIOLATION_WAIT_SECONDS)
-        print(f"Đã nối Arduino ở {args.serial}: chỉ lưu biển xe chạy quá {args.limit:g} km/h (phím v: giả vi phạm)")
+        print(f"Đã nối STM32 ở {args.serial}: xe chạy quá {args.limit:g} km/h là vi phạm (phím v: giả vi phạm)")
     try:
         if is_images:
             run_images(args.source, model, reader, store, screen)
@@ -401,6 +473,11 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    # đầu ra bị chuyển vào file/ống (vd. BienSo.exe --web > log.txt) dùng bảng mã cp1252: chữ có dấu không in được
+    # thì thay bằng "?" chứ không làm sập app (đo 2026-12-06: --web sập ngay ở dòng print đầu tiên)
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     if not config.FROZEN:
         main()
     else:  # bản .exe: thoát bình thường thì tắt hẳn ngay (không để tiến trình ~1 GB RAM nằm chờ);

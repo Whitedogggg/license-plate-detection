@@ -48,6 +48,26 @@ class TestScreen(unittest.TestCase):
         self.assertEqual(red(live), 0)
         self.assertGreater(red(err), 20)  # chấm + chữ "LỖI NHẬN DIỆN" màu đỏ
 
+    def test_hero_border_red_for_violation_green_for_pass(self):
+        def border_px(violation):
+            s = Screen("x")
+            s.add_saved(np.full((40, 160, 3), 200, np.uint8), "51F-123.45", 0.9, kmh=25 if violation else 12,
+                        violation=violation)
+            out = s.render(np.zeros((720, 1280, 3), np.uint8), [], fps=1)
+            return tuple(int(v) for v in out[120, 1280 + 16])  # cạnh trái thẻ "BIỂN SỐ MỚI NHẤT" (BGR)
+        self.assertEqual(border_px(True), RED[::-1])
+        self.assertEqual(border_px(False), GREEN[::-1])
+
+    def test_history_rows_show_status_color(self):
+        s = Screen("x")
+        crop = np.full((40, 160, 3), 200, np.uint8)
+        s.add_saved(crop, "51F-123.45", 0.9, kmh=25, violation=True)  # sẽ xuống dòng lịch sử
+        s.add_saved(crop, "30A-999.99", 0.9, kmh=12, violation=False)
+        out = s.render(np.zeros((720, 1280, 3), np.uint8), [], fps=1)
+        hist = out[300:400, 1280:1280 + PANEL_W].reshape(-1, 3).astype(int)
+        reds = ((hist[:, 2] > 200) & (hist[:, 1] < 100) & (hist[:, 0] < 100)).sum()
+        self.assertGreater(reds, 50)  # viền + chữ tốc độ đỏ của dòng vi phạm
+
     def test_conf_color_levels(self):
         self.assertEqual(conf_color(0.92), GREEN)
         self.assertEqual(conf_color(0.75), AMBER)
@@ -57,8 +77,8 @@ class TestScreen(unittest.TestCase):
         s = Screen("x")
         s.add_saved(np.full((40, 160, 3), 200, np.uint8), "51F-123.45", 0.9)
         fresh = s.render(np.zeros((720, 1280, 3), np.uint8), [], fps=1).copy()
-        thumb, plate, when, conf, ts = s.recent[0]
-        s.recent[0] = (thumb, plate, when, conf, ts - 10)  # 10 giây trước: hết "MỚI"
+        thumb, plate, when, conf, ts, *rest = s.recent[0]
+        s.recent[0] = (thumb, plate, when, conf, ts - 10, *rest)  # 10 giây trước: hết "MỚI"
         old = s.render(np.zeros((720, 1280, 3), np.uint8), [], fps=1)
         self.assertFalse(np.array_equal(fresh[:, 1280:], old[:, 1280:]))
 
