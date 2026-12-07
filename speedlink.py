@@ -1,8 +1,10 @@
-"""Nối với Arduino LCD của bộ đo tốc độ (STM32 + TFmini Plus): đọc tốc độ, gửi biển số xe vi phạm lên LCD.
+"""Nối với STM32 + TFmini Plus + LCD 1602 qua cổng COM (USART2, baud 115200): đọc tốc độ, gửi biển số + tốc độ lên LCD.
 
 Giao thức (mỗi gói một dòng ASCII):
-  Arduino -> laptop: "RX: -650 cm/s"   (sketch in lại dòng nhận từ STM32; "-" lại gần, "+" ra xa)
-  laptop -> Arduino: "PLATE:51A-123.45" (Arduino hiện ở hàng 2 của LCD 16x2 trong 5 s)
+  STM32 -> laptop: "-650 cm/s" / "+120 cm/s" / "0 cm/s"  ("-" lại gần, "+" ra xa)
+  laptop -> STM32: 32 ký tự cố định + "\\n" (16 ký tự đầu = hàng 1, 16 ký tự sau = hàng 2 trên LCD 1602):
+    Hàng 1: "<biển số> XVP" (vi phạm) hoặc "<biển số> KVP" (không vi phạm)
+    Hàng 2: "v:25.4 km/h" (hoặc "v:-- km/h" nếu chưa đo được tốc độ)
 """
 import re
 import threading
@@ -75,7 +77,7 @@ class SpeedLink:
         except (serial.SerialException, ValueError) as e:
             ports = ", ".join(f"{p.device} ({p.description})" for p in list_ports.comports()) or "không có"
             raise SystemExit(f"Không mở được cổng {port}: {e}\nCổng đang có: {ports}\n"
-                             "Nếu Arduino IDE / Serial Monitor đang mở cổng này thì đóng lại rồi chạy lại.")
+                             "Nếu PuTTY / Serial Monitor đang mở cổng này thì đóng lại rồi chạy lại.")
         self.limit = limit_kmh
         self.kmh: float | None = None  # tốc độ mới nhất, để hiện lên màn hình
         self.connected = True
@@ -113,9 +115,13 @@ class SpeedLink:
         with self._lock:
             return self._matcher.pick(candidates, now)
 
-    def send_plate(self, text: str, kmh: float) -> None:
+    def send_plate(self, text: str, kmh: float | None, violation: bool = True) -> None:
+        tag = "XVP" if violation else "KVP"
+        line1 = f"{text[:LCD_COLS - len(tag) - 1]} {tag}"
+        speed = "v:-- km/h" if kmh is None else f"v:{kmh:.1f} km/h"
+        payload = f"{line1:<{LCD_COLS}}{speed[:LCD_COLS]:<{LCD_COLS}}\n"
         try:
-            self.port.write(f"{text[:LCD_COLS]},XeViPham,v:{kmh:.1f} km/h \n".encode("ascii", "replace"))
+            self.port.write(payload.encode("ascii", "replace"))
         except (serial.SerialException, OSError) as e:
             print(f"⚠ Không gửi được biển {text} xuống LCD: {e}")
 

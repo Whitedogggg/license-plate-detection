@@ -147,8 +147,8 @@ def run_images(folder: str, model, reader: CharReader, store: PlateStore, screen
 
 def run_stream(cap: cv2.VideoCapture, model, reader: CharReader, store: PlateStore, screen: Screen,
                read_every: int = 2, sync: bool = False, camera: str = "", link=None) -> None:
-    """link (SpeedLink, khi --serial): lưu mọi xe đọc được biển kèm tốc độ. Xe vi phạm lưu ngay khi được chọn và gửi
-    biển xuống LCD; xe không vi phạm lưu khi rời khỏi hình (hoặc khi thoát app)."""
+    """link (SpeedLink, khi --serial): lưu mọi xe đọc được biển kèm tốc độ rồi gửi trả về STM32 lên LCD 1602.
+    Xe vi phạm lưu và gửi XVP ngay khi được chọn; xe không vi phạm lưu và gửi KVP khi rời khỏi hình (hoặc thoát)."""
     voter = Voter()
     last_seen: dict[int, float] = {}
     top_lens: dict[int, int | None] = {}  # độ dài dòng trên của lần đọc gần nhất mỗi track, để hiển thị biển 2 dòng
@@ -172,13 +172,13 @@ def run_stream(cap: cv2.VideoCapture, model, reader: CharReader, store: PlateSto
         best, kmh = picked
         if best is None:
             print(f"{time.strftime('%H:%M:%S')}  VI PHẠM {kmh:.0f} km/h nhưng không đọc được biển")
-            link.send_plate("Khong doc duoc", kmh)
+            link.send_plate("Khong doc", kmh, violation=True)
             return
         tid = best[2]
         if tid in done:  # cùng xe, lần đo vượt ngưỡng tiếp theo (cách ~0,84 s): đã lưu và LCD đang hiện biển
             return
         plate, top_len = shots[tid][:2]
-        link.send_plate(format_plate(plate, top_len), kmh)  # gửi LCD trước: lưu có lỗi (đầy đĩa...) LCD vẫn hiện biển
+        link.send_plate(format_plate(plate, top_len), kmh, violation=True)  # gửi LCD trước: lưu có lỗi LCD vẫn hiện
         try:
             save_logged(shots[tid], kmh, True)
             done.add(tid)  # chỉ khi lưu được: lỗi thì lần đo vượt ngưỡng sau (~0,84 s) của cùng xe thử lưu lại
@@ -197,13 +197,15 @@ def run_stream(cap: cv2.VideoCapture, model, reader: CharReader, store: PlateSto
                   "Lượt vi phạm này CHƯA được lưu.")
 
     def save_pass(shot_info: tuple, kmh) -> None:
-        """Xe rời hình mà chưa bị bắt vi phạm: lưu lượt "không vi phạm"."""
+        """Xe rời hình mà chưa bị bắt vi phạm: lưu lượt "không vi phạm" rồi gửi về STM32 lên LCD."""
         if store.recently_saved(shot_info[0], True):  # tracker đổi ID của xe vừa bị lưu vi phạm: không lưu thêm
             return
+        shown = format_plate(shot_info[0], shot_info[1])
         try:  # laser chưa đo được xe này lần nào: ghi "Không đo", không khẳng định là "Không vi phạm"
             save_logged(shot_info, kmh, None if kmh is None else False)
+            link.send_plate(shown, kmh, violation=False)
         except Exception as e:  # lỗi ghi đĩa/CSDL: báo, không làm hỏng khung đang xử lý hay việc thoát app
-            print(f"⚠ Không lưu được lượt xe {format_plate(shot_info[0], shot_info[1])}: {e}")
+            print(f"⚠ Không lưu được lượt xe {shown}: {e}")
 
     def process(frame):
         """Phát hiện + đọc chữ một khung (chạy ở luồng nền). Trả [(box, nhãn, màu)] để vẽ."""

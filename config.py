@@ -20,7 +20,7 @@ ROBOFLOW_MODEL = "vietnam-license-plate-hjswj/2"
 CAMERA_SIZE = (1280, 720)  # DroidCam xuất 720p; mặc định OpenCV chỉ xin 640x480
 CLOUD_MAX_WIDTH = 640  # ảnh gửi lên Roboflow thu nhỏ còn rộng tối đa chừng này; tăng lên nếu biển ở xa bị bỏ sót
 OCR_PAD = 0.06  # nới khung biển 6% mỗi phía trước khi đọc chữ; đo trên 2 ảnh mẫu: 0% đọc sai cả 2, 6% đúng cả 2
-# Bắn tốc độ (--serial): Arduino LCD của bộ STM32 + TFmini gửi tốc độ, app gửi lại biển của xe vi phạm
+# Bắn tốc độ (--serial): STM32 + TFmini (UART1) gửi tốc độ qua UART2 (115200), app so sánh rồi gửi lại lên LCD 1602
 SPEED_LIMIT_KMH = 20
 SERIAL_BAUD = 115200  # USART2 của STM32 (bản Bienxe2: nối thẳng STM32 qua USB-TTL, không qua Arduino)
 VIOLATION_WAIT_SECONDS = 5  # sau khi vi phạm, chờ tối đa chừng này để đọc được biển

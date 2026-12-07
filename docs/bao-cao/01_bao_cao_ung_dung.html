@@ -28,7 +28,7 @@ pre { font-family: Consolas, monospace; font-size: 9pt; background: #0f172a; col
   <div class="sub">Phát hiện và đọc biển số theo thời gian thực bằng YOLO26<br>từ camera laptop, camera điện thoại hoặc webcam USB</div>
   <div class="sub" style="margin-top:20pt"><b>BÁO CÁO: CÔNG NGHỆ – QUÁ TRÌNH XÂY DỰNG – HƯỚNG DẪN SỬ DỤNG</b></div>
   <div class="meta">
-    Phiên bản ứng dụng: <b>v1.1.1</b> (06/12/2026)<br>
+    Phiên bản ứng dụng: <b>v1.1.2</b> (07/12/2026)<br>
     Mã nguồn: github.com/Whitedogggg/license-plate-detection<br>
     Người thực hiện: ......................................................<br>
     Giảng viên hướng dẫn: ......................................................
@@ -225,7 +225,7 @@ pre { font-family: Consolas, monospace; font-size: 9pt; background: #0f172a; col
   <li>Xem cổng COM của USB-TTL trong <b>Device Manager → Ports (COM &amp; LPT)</b>, ví dụ <span class="mono">COM5</span>. Đóng PuTTY/Serial Monitor nếu đang mở cổng đó.</li>
   <li>Chuột phải <span class="mono">BAN_TOC_DO.bat</span> → Edit, sửa <span class="mono">COM5</span> và ngưỡng (km/h; demo trên bàn nên để 2), lưu lại, rồi bấm đúp file đó.</li>
 </ol>
-<p>App lưu <b>mọi xe</b> đọc được biển kèm tốc độ. Xe quá ngưỡng: lưu là <b>VI PHẠM</b> và gửi xuống STM32 dòng <span class="mono">51A-123.45,XeViPham,v:26.4 km/h</span> để hiện lên LCD. Xe không vi phạm được lưu khi rời khỏi hình. Lệnh tương đương: <span class="mono">BienSo.exe --serial COM5 --limit 20</span>.</p>
+<p>App lưu <b>mọi xe</b> đọc được biển kèm tốc độ (cả UART1 TFmini và UART2 USB-TTL đều ở baud <span class="mono">115200</span>) và gửi trả về STM32 hiển thị 2 dòng lên LCD 1602 (đúng 32 ký tự): xe quá ngưỡng gửi hàng 1 <span class="mono">51A-123.45 XVP</span>, hàng 2 <span class="mono">v:26.4 km/h</span>; xe không vi phạm lưu khi rời khỏi hình rồi gửi hàng 1 <span class="mono">51A-123.45 KVP</span>, hàng 2 <span class="mono">v:12.0 km/h</span>. Lệnh tương đương: <span class="mono">BienSo.exe --serial COM5 --limit 20</span>.</p>
 <h3>8.8. Trang web tra cứu vi phạm</h3>
 <p>Bấm đúp <span class="mono">TRA_CUU_VI_PHAM.bat</span> (dữ liệu thật) hoặc <span class="mono">TRA_CUU_THU_DU_LIEU_MAU.bat</span> (11 biển mẫu, nhãn <b>DỮ LIỆU MẪU</b>). Trình duyệt tự mở <span class="mono">http://localhost:8000</span>. <b>Để nguyên cửa sổ đen trong lúc dùng web</b>: đó là máy chủ của trang, đóng nó là trang tắt.</p>
 <table>

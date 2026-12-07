@@ -206,8 +206,8 @@ class FakeLink:
     def pick(self, candidates, now):
         return self._m.pick(candidates, now)
 
-    def send_plate(self, text, kmh):
-        self.sent.append((text, kmh))
+    def send_plate(self, text, kmh, violation=True):
+        self.sent.append((text, kmh, violation))
 
 
 class TwoCarModel:
@@ -262,7 +262,7 @@ class TestSpeedMode(unittest.TestCase):
             link = FakeLink(kmh=12)
             rows = self.run_with(link, tmp)
             self.assertEqual([(r["plate"], r["toc_do_kmh"], r["vi_pham"]) for r in rows], [("51A12345", 12, 0)])
-            self.assertEqual(link.sent, [])
+            self.assertEqual(link.sent, [("51A-123.45", 12, False)])
 
     def test_pass_saved_when_track_leaves(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -278,17 +278,19 @@ class TestSpeedMode(unittest.TestCase):
             self.assertEqual(speeds, {"51A12345": 12, "30A99999": None})
 
     def test_new_track_id_after_violation_not_saved_as_pass(self):
-        # tracker đổi ID của cùng xe sau khi đã lưu vi phạm: không thêm dòng "không vi phạm" cho xe đó
+        # tracker đổi ID của cùng xe sau khi đã lưu vi phạm: không thêm dòng "không vi phạm" và không gửi KVP đè XVP
         with tempfile.TemporaryDirectory() as tmp:
-            rows = self.run_with(FakeLink(violation_kmh=25), tmp, model=IdSwitchModel())
+            link = FakeLink(violation_kmh=25)
+            rows = self.run_with(link, tmp, model=IdSwitchModel())
             self.assertEqual([(r["plate"], r["vi_pham"]) for r in rows], [("51A12345", 1)])
+            self.assertEqual(link.sent, [("51A-123.45", 25, True)])
 
     def test_violation_saved_once_and_sent(self):
         with tempfile.TemporaryDirectory() as tmp:
             link = FakeLink(violation_kmh=25)
             rows = self.run_with(link, tmp, model=OnePlateModel(frames=8))
             self.assertEqual([(r["plate"], r["toc_do_kmh"], r["vi_pham"]) for r in rows], [("51A12345", 25, 1)])
-            self.assertEqual(link.sent, [("51A-123.45", 25)])
+            self.assertEqual(link.sent, [("51A-123.45", 25, True)])
 
     def test_failed_violation_save_is_retried_never_downgraded(self):
         # lưu vi phạm lần đầu lỗi (CSDL khoá): khi xe rời hình phải lưu lại là VI PHẠM, không thành "không vi phạm"
@@ -311,7 +313,7 @@ class TestSpeedMode(unittest.TestCase):
             link = FakeLink(violation_kmh=25, wait_s=0)
             rows = self.run_with(link, tmp, reader=FixedReader("???"))  # không đọc được biển nào
             self.assertEqual(rows, [])
-            self.assertEqual(link.sent, [("Khong doc duoc", 25)])
+            self.assertEqual(link.sent, [("Khong doc", 25, True)])
 
     def test_without_link_saves_as_before(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -20,7 +20,7 @@ th { background: #e2e8f0; }
 </style></head><body>
 
 <h1>BỘ CÂU HỎI CHUẨN BỊ PHẢN BIỆN</h1>
-<div class="sub">Đề tài: Ứng dụng nhận diện biển số xe, bắn tốc độ và tra cứu vi phạm (v1.1.1) · Gợi ý trả lời dựa trên số đo thật của dự án<br>
+<div class="sub">Đề tài: Ứng dụng nhận diện biển số xe, bắn tốc độ và tra cứu vi phạm (v1.1.2) · Gợi ý trả lời dựa trên số đo thật của dự án<br>
 Viền <b style="color:#22c55e">xanh</b> = câu thường gặp · Viền <b style="color:#ef4444">đỏ</b> = câu khó, hội đồng hay "bắt bẻ"</div>
 
 <div class="box"><b>5 con số cần thuộc lòng:</b>
@@ -123,7 +123,7 @@ mAP50 tìm biển <b>0,974</b> (169 ảnh test) · mAP50 đọc ký tự <b>0,98
 
 <h2>H. Bắn tốc độ, CSDL và Web tra cứu</h2>
 <div class="q"><div class="t">39. Phần mềm kết nối với bộ đo tốc độ STM32 + TFmini Plus như thế nào?</div>
-<div class="a">Qua cổng nối tiếp (USB-TTL, baud <span class="mono">115200</span>) bằng thư viện <span class="mono">pyserial</span>. STM32 gửi liên tục dòng tốc độ dạng <span class="mono">-650 cm/s</span> (mỗi ~840 ms); app đổi sang km/h (<span class="mono">|cms| × 0,036</span>). Khi vượt ngưỡng (<span class="mono">--limit</span>), app ghép với biển số của xe gần nhất, lưu lượt vi phạm và gửi xuống STM32 chuỗi <span class="mono">BIỂN,XeViPham,v:XX.X km/h</span> để hiển thị lên LCD 16×2 qua I2C2.</div></div>
+<div class="a">Qua cổng nối tiếp (USB-TTL, baud <span class="mono">115200</span> ở cả UART1 TFmini và UART2 máy tính) bằng thư viện <span class="mono">pyserial</span>. STM32 gửi liên tục dòng tốc độ dạng <span class="mono">-650 cm/s</span> (mỗi ~840 ms); app đổi sang km/h (<span class="mono">|cms| × 0,036</span>) rồi so sánh với ngưỡng (<span class="mono">--limit</span>). Sau khi lưu biển số và vận tốc, app gửi xuống STM32 chuỗi cố định 32 ký tự cho LCD 1602 (16 ký tự mỗi dòng): xe vi phạm hiện hàng 1 <span class="mono">&lt;BIỂN&gt; XVP</span>, hàng 2 <span class="mono">v:XX.X km/h</span>; xe không vi phạm hiện hàng 1 <span class="mono">&lt;BIỂN&gt; KVP</span>, hàng 2 <span class="mono">v:XX.X km/h</span>.</div></div>
 <div class="q hard"><div class="t">40. Khi có nhiều xe trong khung hình hoặc xe vi phạm chưa đọc kịp biển thì ghép tốc độ thế nào?</div>
 <div class="a">App coi xe có <b>khung biển số diện tích lớn nhất</b> là xe gần cảm biến nhất (xe đang bị tia laser chiếu). Nếu xe to nhất đó chưa đọc xong biển, <span class="mono">ViolationMatcher</span> chờ tối đa 5 giây để đọc tiếp, tuyệt đối <b>không lấy biển của xe nhỏ hơn ở xa</b> để tránh phạt nhầm. Hết 5 giây vẫn chưa đọc được thì gửi <span class="mono">Khong doc duoc</span> xuống LCD.</div></div>
 <div class="q"><div class="t">41. Tại sao tính vi phạm cho cả hai chiều (cả số âm và số dương cm/s)?</div>

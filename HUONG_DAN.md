@@ -246,14 +246,14 @@ Phần này dùng khi nối app với thiết bị đo tốc độ (STM32 + lase
 qua I2C2 và nói chuyện thẳng với laptop qua USB-TTL ở cổng USART2.
 
 **Khi nối, app hoạt động như sau:**
-- App lưu **mọi xe** đọc được biển, kèm tốc độ, vào CSDL `output\bienso.db` và file Excel `output\plates.xlsx`.
+- App lưu **mọi xe** đọc được biển, kèm tốc độ, vào CSDL `output\bienso.db` và file Excel `output\plates.xlsx` (baud `115200` trên cả UART1 TFmini và UART2 USB-TTL).
 - Xe chạy **quá ngưỡng** (mặc định 20 km/h):
   - App lấy biển của xe gần camera nhất, lưu lại với kết quả **VI PHẠM**.
-  - App gửi xuống STM32 dòng `51A-123.45,XeViPham,v:26.4 km/h`, rồi STM32 in dòng này lên LCD.
+  - App gửi xuống STM32 chuỗi 32 ký tự để in gọn 2 dòng lên LCD 1602: hàng 1 `51A-123.45 XVP`, hàng 2 `v:26.4 km/h`.
 - Xe **không** vượt ngưỡng:
   - Khi xe ra khỏi hình, app lưu lại với kết quả **Không vi phạm**, kèm tốc độ lớn nhất đo được lúc xe còn trên
     hình.
-  - LCD không nhận gì từ app.
+  - Sau khi lưu xong, app gửi trả về STM32 lên LCD 1602: hàng 1 `51A-123.45 KVP`, hàng 2 `v:12.0 km/h` (hoặc `v:-- km/h` nếu chưa đo được).
 - Khung **"BIỂN SỐ MỚI NHẤT"** bên phải màn hình hiện biển số và tốc độ:
   - Xe vi phạm: **viền đỏ**, nhãn `VI PHẠM`.
   - Xe không vi phạm: **viền xanh**, nhãn `ĐÚNG TỐC ĐỘ`.
